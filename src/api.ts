@@ -72,7 +72,7 @@ export interface Settings {
 
 export interface CliStatus { id: string; name: string; installed: boolean; loggedIn: boolean; account: string }
 export interface MemoryStatus { installed: boolean; vault: string; memory: string }
-export interface UpdateInfo { current: string; latest: string; hasUpdate: boolean; url: string; notes: string }
+export interface UpdateInfo { current: string; latest: string; hasUpdate: boolean; url: string; asset: string; notes: string }
 export interface Devices { inputs: string[]; default_input: string; default_output: string }
 export interface Level { mic: number; pc: number }
 export interface Done { id: string; ok: boolean; title: string; error: string }
@@ -108,6 +108,8 @@ export const api = {
   cliStatus: () => invoke<CliStatus[]>("cli_status"),
   cliLogin: (provider: string) => invoke<string>("cli_login", { provider }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  installUpdate: () => invoke<void>("install_update"),
+  openUrl: (url: string) => invoke<void>("open_url", { url }),
   obsidianStatus: () => invoke<MemoryStatus>("obsidian_status"),
   newToken: () => invoke<Settings>("new_token"),
   dataDir: () => invoke<string>("data_dir"),

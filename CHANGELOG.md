@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 1.0.3 — 14/12/2026
+
+### Correções
+- **Botão de atualização não fazia nada**: agora ele se chama **"Baixar e instalar"**. O Escriba baixa o instalador da versão nova, abre o instalador e fecha sozinho para a atualização acontecer. Não atualiza no meio de uma gravação nem enquanto uma ata está sendo gerada.
+- **Links externos não abriam** (como o "obter" das chaves de API): agora abrem no navegador padrão.
+
+> Quem está na 1.0.1 ou na 1.0.2 precisa instalar esta versão manualmente uma vez. Daqui para frente, o botão atualiza sozinho.
+
 ## 1.0.2 — 14/12/2026
 
 ### Novidades

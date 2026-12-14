@@ -36,6 +36,7 @@ const S = {
   update: null as UpdateInfo | null,
   memory: null as MemoryStatus | null,
   checkingUpdate: false,
+  installingUpdate: false,
   diagRunning: false,
   editing: false,
   showOriginal: false,
@@ -240,7 +241,14 @@ function updateAlert(): string {
   const u = S.update;
   if (!u?.hasUpdate) return "";
   return `<div class="alert info"><span>Nova versão disponível: <b>${esc(u.latest)}</b> (você tem a ${esc(u.current)}).</span>
-    <a class="b sm" href="${esc(u.url)}" target="_blank" rel="noreferrer">Baixar</a></div>`;
+    ${updateButton()}</div>`;
+}
+
+function updateButton(): string {
+  const u = S.update;
+  if (!u?.hasUpdate) return "";
+  if (!u.asset) return `<button class="b sm" data-url="${esc(u.url)}">Abrir a página da ${esc(u.latest)}</button>`;
+  return `<button class="b sm" data-act="install-update" ${S.installingUpdate ? "disabled" : ""}>${S.installingUpdate ? "Baixando…" : `Baixar e instalar ${esc(u.latest)}`}</button>`;
 }
 
 function heroView(): string {
@@ -480,7 +488,7 @@ curl http://127.0.0.1:${port}/meetings/&lt;id&gt;/markdown -H "Authorization: Be
       <div class="field"><label>Dados<small>Reuniões, áudios e o log.</small></label><div><button class="b sm" data-act="data-dir">Abrir a pasta</button></div></div>
       <div class="field"><label>Atualização<small>${updateNote()}</small></label>
         <div class="inline"><button class="b sm" data-act="check-update" ${S.checkingUpdate ? "disabled" : ""}>${S.checkingUpdate ? "Verificando…" : "Verificar atualização"}</button>
-        ${S.update?.hasUpdate ? `<a class="b sm" href="${esc(S.update.url)}" target="_blank" rel="noreferrer">Baixar ${esc(S.update.latest)}</a>` : ""}</div></div>
+        ${updateButton()}</div></div>
       <div class="field"><label>Diagnóstico de participantes<small>Numa reunião de verdade, registra por 2 minutos o que o Meet/Teams mostra na tela (nomes e quem fala). Fica só neste PC.</small></label>
         <div><button class="b sm" data-act="diag" ${S.diagRunning ? "disabled" : ""}>${S.diagRunning ? "Capturando… fale e deixe os outros falarem" : "Capturar 2 minutos"}</button></div></div>
     </div>
@@ -630,6 +638,19 @@ function collectMinutes(): Minutes | null {
 
 app.addEventListener("click", async (e) => {
   const t = e.target as HTMLElement;
+  // Links externos: o webview não abre target="_blank", então vão para o navegador padrão.
+  const ext = t.closest<HTMLElement>('a[target="_blank"], [data-url]');
+  if (ext) {
+    e.preventDefault();
+    e.stopPropagation();
+    const url = ext.dataset.url ?? (ext as HTMLAnchorElement).href;
+    try {
+      await api.openUrl(url);
+    } catch (err) {
+      toast(String(err));
+    }
+    return;
+  }
   const login = t.closest<HTMLElement>("[data-cli-login]");
   if (login) {
     e.stopPropagation();
@@ -848,6 +869,21 @@ async function action(act: string) {
     case "data-dir":
       await api.reveal(await api.dataDir());
       break;
+    case "install-update": {
+      const v = S.update?.latest ?? "";
+      if (!(await modal({ title: `Instalar a ${v}?`, text: "O Escriba baixa o instalador, abre ele e fecha para poder atualizar. Depois é só seguir o instalador.", ok: "Baixar e instalar" }))) break;
+      S.installingUpdate = true;
+      render();
+      try {
+        await api.installUpdate(); // se der certo, o app fecha aqui
+      } catch (err) {
+        toast(String(err));
+      } finally {
+        S.installingUpdate = false;
+        renderSoft();
+      }
+      break;
+    }
     case "check-update":
       S.checkingUpdate = true;
       renderSoft();

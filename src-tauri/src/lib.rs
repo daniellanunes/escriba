@@ -437,6 +437,36 @@ async fn check_update() -> Result<update::UpdateInfo, String> {
     update::check().await
 }
 
+/// Baixa o instalador da versão nova, abre e fecha o Escriba para ele poder instalar.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    match recorder::state().status.as_str() {
+        "recording" | "paused" => return Err("Pare a gravação antes de atualizar.".into()),
+        "naming" => return Err("Dê o título da última gravação antes de atualizar.".into()),
+        _ => {}
+    }
+    if meetings::list().iter().any(|m| matches!(m.status.as_str(), "transcribing" | "reviewing" | "writing")) {
+        return Err("Espere a ata em andamento ficar pronta antes de atualizar.".into());
+    }
+    let path = update::download_installer().await?;
+    std::process::Command::new(&path).spawn().map_err(|e| format!("Não deu para abrir o instalador: {e}"))?;
+    log(format!("Atualização: instalador aberto ({})", path.display()));
+    app.exit(0);
+    Ok(())
+}
+
+/// Abre um link https no navegador padrão (o webview não abre target="_blank").
+#[tauri::command]
+async fn open_url(url: String) -> Result<(), String> {
+    let url = url.trim();
+    if !url.starts_with("https://") || url.chars().any(|c| c.is_whitespace() || c == '"') {
+        return Err("Link inválido.".into());
+    }
+    #[cfg(windows)]
+    std::process::Command::new("explorer").arg(url).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 #[tauri::command]
 async fn cli_login(provider: String) -> Result<String, String> {
     cli::login(&provider)
@@ -629,6 +659,8 @@ pub fn run() {
             audio_devices,
             cli_status,
             check_update,
+            install_update,
+            open_url,
             obsidian_status,
             diag_windows,
             diag_capture,
