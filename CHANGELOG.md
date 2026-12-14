@@ -1,0 +1,39 @@
+# Histórico de versões
+
+## 1.0.0 — 13/12/2026
+
+Primeira versão do Escriba: atas de reunião automáticas com IA, para Windows.
+
+### Gravação
+- Detecta reuniões no **Google Meet, Microsoft Teams, Zoom, WhatsApp, Slack e Discord**, no navegador ou no app, sem ouvir o áudio: cruza quem está usando o microfone com as janelas abertas.
+- Pílula flutuante que **grava sozinha** ou **pergunta antes**, com tempo, nível de áudio, pausar e parar.
+- Para sozinha quando a chamada acaba (ou pergunta).
+- Grava **o seu microfone e o som do PC em faixas separadas**, para saber qual voz é a sua e evitar eco.
+- Título obrigatório no fim, com sugestões de títulos usados antes.
+- Opção de **guardar ou não o áudio**, por gravação.
+- Atalho global **Ctrl+Alt+R** e botão **Gravar agora**.
+- Roda em segundo plano na bandeja; fechar a janela não fecha o app.
+
+### Transcrição
+- Quatro motores: **ElevenLabs Scribe**, **Gemini**, **OpenAI** e **Groq Whisper**.
+- Separação por pessoa e identificação automática da sua voz.
+- **Glossário** de nomes e termos e **revisão automática** que corrige só o que foi mal ouvido (com o original para comparar).
+- Proteção contra gravações sem fala (não gasta créditos à toa).
+
+### Ata
+- Resumo, pontos discutidos, decisões, tarefas (responsável, prazo e a frase de origem) e pendências.
+- Prazos como "quinta à tarde" viram a data certa no calendário.
+- Sugestão do nome real de cada participante quando ele é dito na conversa.
+- IA da ata por **chave de API** (Gemini, Claude, OpenAI, Groq) ou pela **sua conta** (Claude Code, Gemini via Antigravity, ChatGPT via Codex), com troca automática se uma falhar.
+- Editar, refazer, copiar e exportar em Markdown.
+
+### Integrações
+- Pasta de atas em `.md` (ex.: Obsidian), webhooks e **API local** com token para outros programas (como o Jarvis).
+
+### Visual e sistema
+- Interface sóbria com tema **Sistema / Claro / Escuro**.
+- Chaves de API no **Gerenciador de Credenciais do Windows**.
+- Inicia com o Windows.
+
+### Experimental
+- **Diagnóstico de participantes**: registra o que o Meet/Teams mostra na tela, como base para identificar automaticamente o nome de quem está falando.

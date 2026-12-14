@@ -1,0 +1,122 @@
+
+:root {
+  /* Tinta e papel */
+  --ink-950: #111111;
+  --ink-900: #1d1d1f;
+  --ink-800: #2a2a2a;
+  --ink-700: #3a3a3a;
+  --ink-500: #6b6b6b;
+  --ink-400: #8b8b8b;
+  --ink-300: #b0b0b0;
+
+  --paper: #f7f7f6;
+  --paper-2: #f0f0ee;
+  --sheet: #ffffff;
+  --line: #e4e4e1;
+  --line-strong: #d2d2ce;
+  --text: #1d1d1f;
+  --text-2: #55565a;
+  --text-3: #8b8c90;
+
+  /* Destaque: só gravar e erros */
+  --wax: #d8432a;
+  --wax-strong: #b83822;
+  --wax-soft: #fbe9e5;
+
+  --ok: #2b8150;
+  --ok-soft: #e3f1e8;
+  --warn: #a86418;
+  --warn-soft: #f7ecdc;
+
+  --serif: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+
+  --r-sm: 6px;
+  --r: 8px;
+  --r-lg: 10px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shadow: none;
+  --field: #fff;
+  --hl: #fff3cc;
+  --side: #f0f0ee;
+  --side-text: #55565a;
+  --side-strong: #1d1d1f;
+  --side-hover: rgb(0 0 0 / 5%);
+  --side-on: rgb(0 0 0 / 8%);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #191919;
+  --paper-2: #1d1d1d;
+  --sheet: #222222;
+  --line: #2f2f2f;
+  --line-strong: #3c3c3c;
+  --text: #ececec;
+  --text-2: #b3b3b3;
+  --text-3: #808080;
+  --wax: #e0533a;
+  --wax-strong: #f07a63;
+  --wax-soft: #3a211c;
+  --ok: #4cb07c;
+  --ok-soft: #18291f;
+  --warn: #d9a046;
+  --warn-soft: #2f2612;
+  --field: #1b1b1b;
+  --hl: #3b3317;
+  --shadow: none;
+  --side: #151515;
+  --side-text: #a8a8a8;
+  --side-strong: #ececec;
+  --side-hover: rgb(255 255 255 / 5%);
+  --side-on: rgb(255 255 255 / 8%);
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  cursor: default;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--wax);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
