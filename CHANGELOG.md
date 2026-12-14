@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 1.0.2 — 14/12/2026
+
+### Novidades
+- **Atas direto na memória do Obsidian**: o Escriba encontra sozinho o cofre do Obsidian e a pasta de memória dele (a que tem um `index.md`, de preferência `cerebro`). Cada ata pronta vira uma nota em `<memória>/reunioes/` e ganha um link na seção **Reuniões** do `index.md`, entrando no grafo.
+- Refazer ou editar a ata atualiza a mesma nota, sem duplicar o link.
+- Liga e desliga em Configurações → Integrações → **Memória do Obsidian**, que mostra a pasta encontrada.
+
 ## 1.0.1 — 14/12/2026
 
 ### Correções

@@ -153,6 +153,17 @@ pub async fn deliver(id: &str) {
             Err(e) => crate::log(format!("markdown: {e}")),
         }
     }
+    // Memória do Obsidian: nota em <memória>/reunioes/ + link no index.md.
+    if s.obsidian_memory {
+        let existing = meetings::load(id).map(|x| x.memory_file).unwrap_or_default();
+        match crate::obsidian::save(&m, &md, &existing) {
+            Ok(path) => {
+                let p = path.to_string_lossy().to_string();
+                let _ = meetings::update(id, |m| m.memory_file = p.clone());
+            }
+            Err(e) => crate::log(format!("memória Obsidian: {e}")),
+        }
+    }
     let m = meetings::load(id).unwrap_or(m);
     for url in s.webhooks.iter().map(|u| u.trim()).filter(|u| u.starts_with("http")) {
         let body = serde_json::json!({ "event": "meeting.done", "meeting": m, "markdown": md });

@@ -6,6 +6,7 @@ mod cli;
 mod diag;
 mod detect;
 mod meetings;
+mod obsidian;
 mod pipeline;
 mod recorder;
 mod server;
@@ -275,6 +276,9 @@ async fn refresh_markdown(id: &str) {
         if !m.markdown_file.is_empty() && m.status == "done" {
             let _ = std::fs::write(&m.markdown_file, meetings::markdown(&m));
         }
+        if !m.memory_file.is_empty() && m.status == "done" {
+            let _ = std::fs::write(&m.memory_file, meetings::markdown(&m));
+        }
     }
 }
 
@@ -421,6 +425,11 @@ async fn diag_capture(seconds: u32) -> Result<String, String> {
 #[tauri::command]
 async fn cli_status() -> Vec<cli::CliStatus> {
     cli::all_status()
+}
+
+#[tauri::command]
+async fn obsidian_status() -> obsidian::MemoryStatus {
+    obsidian::status()
 }
 
 #[tauri::command]
@@ -620,6 +629,7 @@ pub fn run() {
             audio_devices,
             cli_status,
             check_update,
+            obsidian_status,
             diag_windows,
             diag_capture,
             cli_login,

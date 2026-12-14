@@ -15,6 +15,7 @@ import {
   type CliStatus,
   type Settings,
   type UpdateInfo,
+  type MemoryStatus,
 } from "./api";
 
 // ── Estado ───────────────────────────────────────────────────────────────────
@@ -33,6 +34,7 @@ const S = {
   keys: {} as Record<string, boolean>,
   clis: [] as CliStatus[],
   update: null as UpdateInfo | null,
+  memory: null as MemoryStatus | null,
   checkingUpdate: false,
   diagRunning: false,
   editing: false,
@@ -216,6 +218,14 @@ function missingKeys(): string {
   if (!aiOk) need.push(`ata (${providerLabel(st.aiProvider)})`);
   if (!need.length) return "";
   return `<div class="alert info"><span>Falta configurar a chave de API da ${need.join(" e da ")}.</span><button class="b sm" data-route="settings">Configurar</button></div>`;
+}
+
+function memoryNote(): string {
+  const m = S.memory;
+  if (!m) return "Cada ata pronta vira uma nota na memória do Obsidian, com link no index.md.";
+  if (m.memory) return `Cada ata pronta vai para <span class="mono">${esc(m.memory)}\\reunioes</span> e ganha um link no index.md.`;
+  if (m.installed) return "Achei o Obsidian, mas nenhum cofre com uma pasta de memória (com index.md).";
+  return "Obsidian não encontrado neste PC.";
 }
 
 function updateNote(): string {
@@ -449,6 +459,7 @@ function settingsView(): string {
     <div class="card"><h3>Chaves de API</h3><p class="hint">Uma chave serve para a transcrição e para a ata do mesmo provedor.</p>${keyRows}</div>
 
     <div class="card"><h3>Integrações</h3><p class="hint">Para o Jarvis e outros programas conversarem com o Escriba.</p>
+      <div class="field"><label>Memória do Obsidian<small>${memoryNote()}</small></label>${sw("obsidianMemory", s.obsidianMemory)}</div>
       <div class="field"><label>Pasta das atas (.md)<small>Cada ata pronta vira um arquivo Markdown aqui. Ótimo apontar para o cofre do Obsidian.</small></label>
         <input class="inp" data-text="markdownDir" value="${esc(s.markdownDir)}" placeholder="C:\\Users\\voce\\Documents\\Obsidian Vault\\Atas" /></div>
       <div class="field"><label>Webhooks<small>Uma URL por linha. Recebem um POST com a ata (JSON + Markdown) quando ela fica pronta.</small></label>
@@ -644,6 +655,7 @@ app.addEventListener("click", async (e) => {
       if (S.route === "settings") {
         S.keys = await api.keyStatus();
         S.clis = await api.cliStatus();
+        S.memory = await api.obsidianStatus();
         devices = (await api.devices()).inputs;
       }
       render();

@@ -92,6 +92,8 @@ pub struct Meeting {
     pub minutes: Option<Minutes>,
     /// Arquivo .md exportado, se houver.
     pub markdown_file: String,
+    /// Nota da ata na memória do Obsidian, se houver.
+    pub memory_file: String,
 }
 
 static LOCK: Mutex<()> = Mutex::new(());

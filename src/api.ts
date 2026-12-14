@@ -28,6 +28,7 @@ export interface Meeting {
   fixed: number;
   minutes: Minutes | null;
   markdownFile: string;
+  memoryFile: string;
 }
 
 export interface RecState {
@@ -63,12 +64,14 @@ export interface Settings {
   apiToken: string;
   webhooks: string[];
   markdownDir: string;
+  obsidianMemory: boolean;
   theme: "system" | "light" | "dark";
   autostart: boolean;
   onboarded: boolean;
 }
 
 export interface CliStatus { id: string; name: string; installed: boolean; loggedIn: boolean; account: string }
+export interface MemoryStatus { installed: boolean; vault: string; memory: string }
 export interface UpdateInfo { current: string; latest: string; hasUpdate: boolean; url: string; notes: string }
 export interface Devices { inputs: string[]; default_input: string; default_output: string }
 export interface Level { mic: number; pc: number }
@@ -105,6 +108,7 @@ export const api = {
   cliStatus: () => invoke<CliStatus[]>("cli_status"),
   cliLogin: (provider: string) => invoke<string>("cli_login", { provider }),
   checkUpdate: () => invoke<UpdateInfo>("check_update"),
+  obsidianStatus: () => invoke<MemoryStatus>("obsidian_status"),
   newToken: () => invoke<Settings>("new_token"),
   dataDir: () => invoke<string>("data_dir"),
   diagWindows: () => invoke<string[]>("diag_windows"),

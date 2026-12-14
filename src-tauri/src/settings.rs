@@ -105,6 +105,8 @@ pub struct Settings {
     pub webhooks: Vec<String>,
     /// Pasta onde cada ata vira um .md (ex.: o cofre do Obsidian). "" = desligado.
     pub markdown_dir: String,
+    /// Guarda cada ata na memória do Obsidian (pasta com index.md do cofre) e liga no index.
+    pub obsidian_memory: bool,
 
     // ── Sistema ──
     /// "system" | "light" | "dark".
@@ -139,6 +141,7 @@ impl Default for Settings {
             api_token: String::new(),
             webhooks: Vec::new(),
             markdown_dir: String::new(),
+            obsidian_memory: true,
             theme: "system".into(),
             autostart: true,
             onboarded: false,
