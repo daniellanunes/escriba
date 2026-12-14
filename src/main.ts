@@ -14,6 +14,7 @@ import {
   type RecState,
   type CliStatus,
   type Settings,
+  type UpdateInfo,
 } from "./api";
 
 // ── Estado ───────────────────────────────────────────────────────────────────
@@ -31,6 +32,8 @@ const S = {
   settings: null as Settings | null,
   keys: {} as Record<string, boolean>,
   clis: [] as CliStatus[],
+  update: null as UpdateInfo | null,
+  checkingUpdate: false,
   diagRunning: false,
   editing: false,
   showOriginal: false,
@@ -213,6 +216,21 @@ function missingKeys(): string {
   if (!aiOk) need.push(`ata (${providerLabel(st.aiProvider)})`);
   if (!need.length) return "";
   return `<div class="alert info"><span>Falta configurar a chave de API da ${need.join(" e da ")}.</span><button class="b sm" data-route="settings">Configurar</button></div>`;
+}
+
+function updateNote(): string {
+  const u = S.update;
+  if (!u) return "Veja se há uma versão nova no GitHub.";
+  if (u.hasUpdate) return `Nova versão ${esc(u.latest)} disponível. Você tem a ${esc(u.current)}.`;
+  if (u.latest) return `Você está na versão mais recente (${esc(u.current)}).`;
+  return `Você tem a versão ${esc(u.current)}. ${esc(u.notes)}`;
+}
+
+function updateAlert(): string {
+  const u = S.update;
+  if (!u?.hasUpdate) return "";
+  return `<div class="alert info"><span>Nova versão disponível: <b>${esc(u.latest)}</b> (você tem a ${esc(u.current)}).</span>
+    <a class="b sm" href="${esc(u.url)}" target="_blank" rel="noreferrer">Baixar</a></div>`;
 }
 
 function heroView(): string {
@@ -449,6 +467,9 @@ curl http://127.0.0.1:${port}/meetings/&lt;id&gt;/markdown -H "Authorization: Be
       <div class="field"><label>Tema<small>“Sistema” segue o claro/escuro do Windows.</small></label><div>${segCtl("theme", s.theme, [["system", "Sistema"], ["light", "Claro"], ["dark", "Escuro"]])}</div></div>
       <div class="field"><label>Iniciar com o Windows<small>Necessário para perceber as reuniões sozinho.</small></label>${sw("autostart", s.autostart)}</div>
       <div class="field"><label>Dados<small>Reuniões, áudios e o log.</small></label><div><button class="b sm" data-act="data-dir">Abrir a pasta</button></div></div>
+      <div class="field"><label>Atualização<small>${updateNote()}</small></label>
+        <div class="inline"><button class="b sm" data-act="check-update" ${S.checkingUpdate ? "disabled" : ""}>${S.checkingUpdate ? "Verificando…" : "Verificar atualização"}</button>
+        ${S.update?.hasUpdate ? `<a class="b sm" href="${esc(S.update.url)}" target="_blank" rel="noreferrer">Baixar ${esc(S.update.latest)}</a>` : ""}</div></div>
       <div class="field"><label>Diagnóstico de participantes<small>Numa reunião de verdade, registra por 2 minutos o que o Meet/Teams mostra na tela (nomes e quem fala). Fica só neste PC.</small></label>
         <div><button class="b sm" data-act="diag" ${S.diagRunning ? "disabled" : ""}>${S.diagRunning ? "Capturando… fale e deixe os outros falarem" : "Capturar 2 minutos"}</button></div></div>
     </div>
@@ -476,7 +497,7 @@ function render() {
   const focused = document.activeElement as HTMLElement | null;
   const focusKey = focused?.id === "q" ? "q" : "";
   const content = S.route === "settings" ? settingsView() : `<div class="split">${listView()}${detailView()}</div>`;
-  app.innerHTML = `<div class="shell">${sidebar()}<main class="content">${content}</main></div>
+  app.innerHTML = `<div class="shell">${sidebar()}<main class="content">${updateAlert()}${content}</main></div>
     <div class="winbar"><div class="drag" data-tauri-drag-region></div>
       <button data-win="min" title="Minimizar">${I.min}</button><button data-win="max" title="Maximizar">${I.max}</button><button class="x" data-win="close" title="Fechar (continua na bandeja)">${I.close}</button></div>`;
   const sc = document.querySelector(".page, .doc");
@@ -815,6 +836,19 @@ async function action(act: string) {
     case "data-dir":
       await api.reveal(await api.dataDir());
       break;
+    case "check-update":
+      S.checkingUpdate = true;
+      renderSoft();
+      try {
+        S.update = await api.checkUpdate();
+        toast(S.update.hasUpdate ? `Nova versão ${S.update.latest} disponível.` : "Você já está na versão mais recente.");
+      } catch (err) {
+        toast(String(err));
+      } finally {
+        S.checkingUpdate = false;
+        render();
+      }
+      break;
     case "diag": {
       const wins = await api.diagWindows();
       if (!wins.length) {
@@ -970,6 +1004,13 @@ void on<Meeting>("meeting", (m) => {
 });
 
 void on<string>("open-meeting", (id) => void open(id));
+
+// Aviso automático de versão nova (checado no início pelo Rust).
+void on<UpdateInfo>("update-available", (u) => {
+  S.update = u;
+  toast(`Nova versão ${u.latest} disponível.`);
+  renderSoft();
+});
 
 void on("meeting-done", async () => {
   await loadList();

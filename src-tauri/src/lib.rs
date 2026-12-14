@@ -11,6 +11,7 @@ mod recorder;
 mod server;
 mod settings;
 mod transcribe;
+mod update;
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -423,6 +424,11 @@ async fn cli_status() -> Vec<cli::CliStatus> {
 }
 
 #[tauri::command]
+async fn check_update() -> Result<update::UpdateInfo, String> {
+    update::check().await
+}
+
+#[tauri::command]
 async fn cli_login(provider: String) -> Result<String, String> {
     cli::login(&provider)
 }
@@ -570,6 +576,15 @@ pub fn run() {
             recorder::recover();
             recorder::watch();
             server::restart();
+
+            // Checa atualização em segundo plano; avisa a interface se houver versão nova.
+            tauri::async_runtime::spawn(async {
+                match update::check().await {
+                    Ok(info) if info.has_update => emit("update-available", &info),
+                    Ok(_) => {}
+                    Err(e) => log(format!("checar atualização: {e}")),
+                }
+            });
             if recorder::state().status == "naming" {
                 show_pill();
             }
@@ -604,6 +619,7 @@ pub fn run() {
             test_key,
             audio_devices,
             cli_status,
+            check_update,
             diag_windows,
             diag_capture,
             cli_login,

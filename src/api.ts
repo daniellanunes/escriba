@@ -69,6 +69,7 @@ export interface Settings {
 }
 
 export interface CliStatus { id: string; name: string; installed: boolean; loggedIn: boolean; account: string }
+export interface UpdateInfo { current: string; latest: string; hasUpdate: boolean; url: string; notes: string }
 export interface Devices { inputs: string[]; default_input: string; default_output: string }
 export interface Level { mic: number; pc: number }
 export interface Done { id: string; ok: boolean; title: string; error: string }
@@ -103,6 +104,7 @@ export const api = {
   devices: () => invoke<Devices>("audio_devices"),
   cliStatus: () => invoke<CliStatus[]>("cli_status"),
   cliLogin: (provider: string) => invoke<string>("cli_login", { provider }),
+  checkUpdate: () => invoke<UpdateInfo>("check_update"),
   newToken: () => invoke<Settings>("new_token"),
   dataDir: () => invoke<string>("data_dir"),
   diagWindows: () => invoke<string[]>("diag_windows"),

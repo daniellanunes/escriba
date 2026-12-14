@@ -105,8 +105,18 @@ pub fn status(provider: &str) -> CliStatus {
             (ok, [email, plan].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
         }
         "gemini-cli" => {
-            let ok = h.join(".gemini").join("oauth_creds.json").exists();
-            let email = read_json(h.join(".gemini").join("google_accounts.json")).and_then(|v| v["active"].as_str().map(str::to_string)).unwrap_or_default();
+            // `agy login` (Antigravity) grava o token aqui; os caminhos antigos do
+            // Gemini CLI (oauth_creds.json/google_accounts.json) não são mais criados.
+            let token = h.join(".gemini").join("antigravity-acp").join("antigravity-oauth-token");
+            let ok = token.exists();
+            let email = read_json(token)
+                .and_then(|v| {
+                    v["email"].as_str()
+                        .or_else(|| v["account"].as_str())
+                        .or_else(|| v["account"]["email"].as_str())
+                        .map(str::to_string)
+                })
+                .unwrap_or_default();
             (ok, email)
         }
         _ => {

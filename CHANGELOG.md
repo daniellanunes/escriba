@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 1.0.1 — 14/12/2026
+
+### Correções
+- **Login da conta Google (Gemini via Antigravity)**: o Escriba não reconhecia o login feito com `agy` e mostrava a conta como desconectada mesmo após entrar. Agora ele lê o token do Antigravity no lugar certo (`~/.gemini/antigravity-acp/antigravity-oauth-token`) e exibe a conta como conectada.
+
+### Novidades
+- **Aviso de atualização**: ao abrir, o Escriba verifica se há uma versão nova no GitHub e mostra uma faixa com o link para baixar.
+- **Botão "Verificar atualização"** em Configurações → Sistema, com a versão instalada e a checagem manual.
+
 ## 1.0.0 — 13/12/2026
 
 Primeira versão do Escriba: atas de reunião automáticas com IA, para Windows.
