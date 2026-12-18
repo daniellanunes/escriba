@@ -261,4 +261,6 @@ O som do Mac e a detecção usam um ajudante em Swift (`src-tauri/macos/escriba-
 | `src-tauri/src/diag.rs` | Diagnóstico por acessibilidade (UI Automation; só Windows) |
 | `src/` | Interface (janela principal e pílula) |
 
+**Publicar uma versão:** suba a versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, faça o commit na `main` e publique a tag (`git tag v1.0.4 && git push origin v1.0.4`). O workflow [`release.yml`](.github/workflows/release.yml) gera o `.exe` do Windows e os `.dmg` do Mac (Apple Silicon e Intel) e cria a release como rascunho; confira e clique em **Publish release**.
+
 Histórico de versões: [CHANGELOG.md](CHANGELOG.md).

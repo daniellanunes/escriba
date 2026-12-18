@@ -1,0 +1,104 @@
+# Gera os instaladores e anexa numa release do GitHub.
+#
+# Como usar: suba a versão em package.json, src-tauri/Cargo.toml e
+# src-tauri/tauri.conf.json, faça o commit na main e publique a tag:
+#
+#   git tag v1.0.4 && git push origin v1.0.4
+#
+# O workflow cria a release como RASCUNHO com:
+#   - Escriba_<versão>_aarch64.dmg   (Mac com Apple Silicon: M1 em diante)
+#   - Escriba_<versão>_x64.dmg       (Mac com Intel)
+#   - Escriba_<versão>_x64-setup.exe (Windows)
+# Confira e clique em "Publish release" no GitHub: só então o botão de
+# atualização do app passa a enxergar a versão nova.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex.: v1.0.4). Precisa bater com a versão do app."
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS (Apple Silicon)
+            os: macos-latest
+            rust_target: aarch64-apple-darwin
+            args: --target aarch64-apple-darwin
+          - name: macOS (Intel)
+            os: macos-latest
+            rust_target: x86_64-apple-darwin
+            args: --target x86_64-apple-darwin
+          - name: Windows
+            os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            args: ""
+    runs-on: ${{ matrix.os }}
+    env:
+      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Conferir que a tag bate com a versão do app
+        shell: bash
+        run: |
+          app="v$(node -p "require('./package.json').version")"
+          conf="v$(node -p "require('./src-tauri/tauri.conf.json').version")"
+          if [ "$TAG" != "$app" ] || [ "$TAG" != "$conf" ]; then
+            echo "::error::A tag $TAG não bate com a versão do app (package.json $app, tauri.conf.json $conf)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: ${{ matrix.rust_target }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar e anexar o instalador
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: ${{ env.TAG }}
+          releaseName: Escriba __VERSION__
+          releaseBody: |
+            **Windows:** baixe o `Escriba___VERSION___x64-setup.exe`.
+            **Mac com Apple Silicon (M1 em diante):** baixe o `Escriba___VERSION___aarch64.dmg`.
+            **Mac com Intel:** baixe o `Escriba___VERSION___x64.dmg`.
+
+            No Mac, abra o `.dmg` e arraste o Escriba para Aplicativos. O app ainda não é assinado pela Apple: se o macOS bloquear na primeira vez, vá em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**.
+
+            O que mudou: veja o [CHANGELOG](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md).
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}
