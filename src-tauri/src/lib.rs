@@ -5,6 +5,8 @@ mod audio;
 mod cli;
 mod diag;
 mod detect;
+#[cfg(target_os = "macos")]
+mod macos;
 mod meetings;
 mod obsidian;
 mod pipeline;
@@ -340,6 +342,8 @@ async fn reveal(path: String) -> Result<(), String> {
         let arg = if p.is_dir() { path } else { format!("/select,{path}") };
         std::process::Command::new("explorer").arg(arg).spawn().map_err(|e| e.to_string())?;
     }
+    #[cfg(target_os = "macos")]
+    macos::open(&path, !p.is_dir())?;
     Ok(())
 }
 
@@ -449,6 +453,10 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
         return Err("Espere a ata em andamento ficar pronta antes de atualizar.".into());
     }
     let path = update::download_installer().await?;
+    // No macOS o .dmg abre no Finder: é só arrastar o Escriba para Aplicativos.
+    #[cfg(target_os = "macos")]
+    std::process::Command::new("open").arg(&path).spawn().map_err(|e| format!("Não deu para abrir o instalador: {e}"))?;
+    #[cfg(not(target_os = "macos"))]
     std::process::Command::new(&path).spawn().map_err(|e| format!("Não deu para abrir o instalador: {e}"))?;
     log(format!("Atualização: instalador aberto ({})", path.display()));
     app.exit(0);
@@ -464,6 +472,8 @@ async fn open_url(url: String) -> Result<(), String> {
     }
     #[cfg(windows)]
     std::process::Command::new("explorer").arg(url).spawn().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    macos::open(url, false)?;
     Ok(())
 }
 
@@ -551,6 +561,8 @@ pub fn run() {
                 .minimizable(false)
                 .focused(false)
                 .visible(false)
+                // No Mac a pílula aparece em todos os Espaços e por cima de apps em tela cheia.
+                .visible_on_all_workspaces(true)
                 .build()?;
             place_pill(&handle, PILL_W, 64.0);
 
@@ -566,10 +578,12 @@ pub fn run() {
                         if !s.tray_hint_shown {
                             s.tray_hint_shown = true;
                             let _ = settings::save(&s);
-                            emit("pill-toast", &serde_json::json!({
-                                "title": "Continuo aqui na bandeja",
-                                "text": "Fico de olho e aviso quando uma reunião começar. Para sair: bandeja → Sair."
-                            }));
+                            let (title, text) = if cfg!(target_os = "macos") {
+                                ("Continuo aqui na barra de menus", "Fico de olho e aviso quando uma reunião começar. Para sair: ícone do Escriba na barra de menus → Sair.")
+                            } else {
+                                ("Continuo aqui na bandeja", "Fico de olho e aviso quando uma reunião começar. Para sair: bandeja → Sair.")
+                            };
+                            emit("pill-toast", &serde_json::json!({ "title": title, "text": text }));
                             show_pill();
                         }
                     }
@@ -672,6 +686,14 @@ pub fn run() {
             open_main,
             quit,
         ])
-        .run(tauri::generate_context!())
-        .expect("erro ao iniciar o Escriba");
+        .build(tauri::generate_context!())
+        .expect("erro ao iniciar o Escriba")
+        .run(|app, event| {
+            // macOS: clicar no ícone do Dock com a janela escondida abre ela de novo.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { has_visible_windows: false, .. } = event {
+                show_main(app);
+            }
+            let _ = (app, event);
+        });
 }

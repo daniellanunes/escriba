@@ -25,10 +25,19 @@ pub struct MemoryStatus {
     pub memory: String,
 }
 
-/// Cofres registrados no Obsidian (`%APPDATA%\obsidian\obsidian.json`), o aberto primeiro.
+/// Onde o Obsidian guarda a configuração: `%APPDATA%` no Windows,
+/// `~/Library/Application Support` no macOS.
+fn config_root() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    return std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library").join("Application Support"));
+    #[cfg(not(target_os = "macos"))]
+    return std::env::var_os("APPDATA").map(PathBuf::from);
+}
+
+/// Cofres registrados no Obsidian (`obsidian/obsidian.json` na pasta de configuração), o aberto primeiro.
 fn vaults() -> (bool, Vec<PathBuf>) {
-    let Some(appdata) = std::env::var_os("APPDATA") else { return (false, Vec::new()) };
-    let cfg = PathBuf::from(appdata).join("obsidian").join("obsidian.json");
+    let Some(root) = config_root() else { return (false, Vec::new()) };
+    let cfg = root.join("obsidian").join("obsidian.json");
     let Ok(text) = std::fs::read_to_string(&cfg) else { return (false, Vec::new()) };
     let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_default();
     let mut list: Vec<(bool, i64, PathBuf)> = v["vaults"]

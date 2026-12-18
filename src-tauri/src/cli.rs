@@ -70,7 +70,11 @@ pub fn find(name: &str) -> Option<PathBuf> {
         }
         None
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        crate::macos::which(name)
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let out = std::process::Command::new("which").arg(name).output().ok()?;
         let first = String::from_utf8_lossy(&out.stdout).lines().next()?.trim().to_string();
@@ -100,6 +104,16 @@ pub fn status(provider: &str) -> CliStatus {
         "claude-cli" => {
             let creds = read_json(h.join(".claude").join(".credentials.json")).unwrap_or_default();
             let ok = creds["claudeAiOauth"]["accessToken"].as_str().is_some_and(|t| !t.trim().is_empty());
+            // No macOS o Claude Code guarda o login nas Chaves, não no arquivo.
+            // Só confere se o item existe (sem -w, então não pede a senha do Mac).
+            #[cfg(target_os = "macos")]
+            let ok = ok
+                || std::process::Command::new("/usr/bin/security")
+                    .args(["find-generic-password", "-s", "Claude Code-credentials"])
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::null())
+                    .status()
+                    .is_ok_and(|s| s.success());
             let email = read_json(h.join(".claude.json")).and_then(|p| p["oauthAccount"]["emailAddress"].as_str().map(str::to_string)).unwrap_or_default();
             let plan = creds["claudeAiOauth"]["subscriptionType"].as_str().unwrap_or("").to_string();
             (ok, [email, plan].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
@@ -132,7 +146,34 @@ pub fn all_status() -> Vec<CliStatus> {
     CLIS.iter().map(|p| status(p)).collect()
 }
 
+/// Abre um terminal visível para a pessoa entrar na conta (instala a CLI antes, se faltar).
+#[cfg(target_os = "macos")]
+pub fn login(provider: &str) -> Result<String, String> {
+    if !is_cli(provider) {
+        return Err("CLI desconhecida.".into());
+    }
+    let quote = |p: &PathBuf| format!("'{}'", p.to_string_lossy().replace('\'', "'\\''"));
+    let (install, login_args) = match provider {
+        "claude-cli" => ("curl -fsSL https://claude.ai/install.sh | bash && export PATH=\"$HOME/.local/bin:$PATH\"", "auth login"),
+        "gemini-cli" => ("echo 'Instale o Antigravity e volte aqui.'; open 'https://antigravity.google/download'; exit 0", "login"),
+        _ => ("if command -v brew >/dev/null; then brew install --cask codex; else npm install -g @openai/codex; fi", "login"),
+    };
+    let name = bin_name(provider);
+    let step = match find(name) {
+        Some(bin) => format!("{} {login_args}", quote(&bin)),
+        None => format!("echo 'Instalando...'; {install}; {name} {login_args}"),
+    };
+    let tip = if provider == "gemini-cli" { "Entre com a sua conta Google no navegador." } else { "Siga as instruções no navegador." };
+    let script = format!(
+        "printf '\\033[33mEscriba: entrando na sua conta ({})\\033[0m\\n'\necho '{tip}'\necho\n{step}\necho\nprintf '\\033[32mPronto! Pode fechar esta janela e voltar ao Escriba.\\033[0m\\n'",
+        label(provider)
+    );
+    crate::macos::open_in_terminal(&script)?;
+    Ok("Terminal aberto: entre na conta e volte aqui.".into())
+}
+
 /// Abre um PowerShell visível para a pessoa entrar na conta (instala a CLI antes, se faltar).
+#[cfg(not(target_os = "macos"))]
 pub fn login(provider: &str) -> Result<String, String> {
     if !is_cli(provider) {
         return Err("CLI desconhecida.".into());
@@ -222,6 +263,9 @@ pub async fn complete_model(provider: &str, model: &str, system: &str, user: &st
     cmd.current_dir(&dir).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).kill_on_drop(true);
     #[cfg(windows)]
     cmd.creation_flags(NO_WINDOW);
+    // Apps abertos pelo Finder não têm o PATH do terminal (o codex precisa do node).
+    #[cfg(target_os = "macos")]
+    cmd.env("PATH", crate::macos::user_path());
     let mut child = cmd.spawn().map_err(|e| format!("{name}: {e}"))?;
     if let Some(mut stdin) = child.stdin.take() {
         let input = if provider == "gemini-cli" {

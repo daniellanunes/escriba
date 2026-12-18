@@ -4,3 +4,5 @@ target/
 src-tauri/target/
 src-tauri/gen/
 *.log
+src-tauri/binaries/
+.DS_Store

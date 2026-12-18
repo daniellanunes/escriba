@@ -1,5 +1,5 @@
 //! Detecção de reunião: quem está usando o microfone agora (o registro de
-//! privacidade do Windows marca isso em tempo real) cruzado com os programas
+//! privacidade do Windows, ou o Core Audio no macOS, marca isso em tempo real) cruzado com os programas
 //! abertos e os títulos das janelas (a aba do Meet no navegador, a chamada do
 //! Teams…). Nada de áudio é lido aqui.
 
@@ -30,7 +30,8 @@ pub fn label_of(platform: &str) -> &'static str {
     }
 }
 
-const BROWSERS: [&str; 8] = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe", "zen.exe"];
+/// Os navegadores (nomes internos; "safari" só existe no Mac).
+const BROWSERS: [&str; 9] = ["chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe", "zen.exe", "safari"];
 
 /// Um programa usando o microfone: o nome do .exe (minúsculo) ou, para apps
 /// da Store, o nome do pacote.
@@ -76,7 +77,7 @@ pub fn browser_platform(title: &str) -> Option<(&'static str, String)> {
 /// "abc-defg-hij - Google Chrome" → "" (só o código); "Daily - Google Chrome" → "Daily".
 pub fn meet_hint(rest: &str) -> String {
     let mut name = rest.trim();
-    for sep in [" - Google Chrome", " — Mozilla Firefox", " - Microsoft", " — Microsoft", " - Brave", " - Opera", " - Vivaldi", " e mais ", " and "] {
+    for sep in [" - Google Chrome", " — Safari", " - Safari", " - Arc", " — Mozilla Firefox", " - Microsoft", " — Microsoft", " - Brave", " - Opera", " - Vivaldi", " e mais ", " and "] {
         if let Some(i) = name.find(sep) {
             name = &name[..i];
         }
@@ -287,15 +288,94 @@ pub fn windows_list() -> Vec<Window> {
         .collect()
 }
 
-#[cfg(not(windows))]
+// ── Leitura do macOS ─────────────────────────────────────────────────────────
+//
+// No Mac quem lê o sistema é o ajudante nativo (`escriba-mac snapshot`): o Core
+// Audio diz que processos usam o microfone e o CGWindowList (ou a
+// Acessibilidade) dá os títulos das janelas. Os apps vêm como bundle id e são
+// traduzidos para os mesmos nomes internos que a detecção usa no Windows
+// ("chrome.exe", "zoom.exe"…), assim `decide` vale para os dois sistemas.
+
+/// Bundle id (ou o começo dele, para os processos "helper") → nome interno.
+#[cfg(any(target_os = "macos", test))]
+pub fn mac_app(bundle: &str) -> Option<&'static str> {
+    const MAP: [(&str, &str); 19] = [
+        ("com.google.chrome", "chrome.exe"),
+        ("com.microsoft.edgemac", "msedge.exe"),
+        ("org.mozilla.firefox", "firefox.exe"),
+        ("com.brave.browser", "brave.exe"),
+        ("com.operasoftware.opera", "opera.exe"),
+        ("com.vivaldi.vivaldi", "vivaldi.exe"),
+        ("company.thebrowser.browser", "arc.exe"),
+        ("app.zen-browser.zen", "zen.exe"),
+        ("com.apple.safari", "safari"),
+        // O Safari (e todo app WebKit) captura o microfone pelo processo GPU do WebKit.
+        ("com.apple.webkit.gpu", "safari"),
+        ("com.microsoft.teams2", "ms-teams.exe"),
+        ("com.microsoft.teams", "teams.exe"),
+        ("us.zoom.xos", "zoom.exe"),
+        ("us.zoom.", "zoom.exe"),
+        ("net.whatsapp.whatsapp", "whatsapp.exe"),
+        ("desktop.whatsapp", "whatsapp.exe"),
+        ("com.tinyspeck.slackmacgap", "slack.exe"),
+        ("com.hnc.discord", "discord.exe"),
+        ("com.hnc.", "discord.exe"),
+    ];
+    let b = bundle.to_lowercase();
+    MAP.iter().find(|(prefix, _)| b == *prefix || b.starts_with(&format!("{prefix}.")) || (prefix.ends_with('.') && b.starts_with(prefix))).map(|(_, n)| *n)
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct MacSnapshot {
+    mic: Vec<MicUser>,
+    running: Vec<String>,
+    windows: Vec<Window>,
+}
+
+#[cfg(target_os = "macos")]
+fn mac_snapshot() -> MacSnapshot {
+    let Some(bin) = crate::macos::helper() else { return MacSnapshot::default() };
+    let Ok(out) = std::process::Command::new(bin).arg("snapshot").stdin(std::process::Stdio::null()).output() else { return MacSnapshot::default() };
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+    let names = |key: &str| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for n in v[key].as_array().into_iter().flatten().filter_map(|x| x.as_str()).filter_map(mac_app) {
+            if !out.iter().any(|o| o == n) {
+                out.push(n.to_string());
+            }
+        }
+        out
+    };
+    let mic = names("mic").into_iter().map(MicUser::Exe).collect();
+    let mut running = names("running");
+    // O processo GPU do WebKit conta como o Safari aberto.
+    if v["mic"].as_array().into_iter().flatten().any(|x| x.as_str().is_some_and(|s| s.to_lowercase().starts_with("com.apple.webkit.gpu"))) && !running.iter().any(|r| r == "safari") {
+        running.push("safari".into());
+    }
+    let windows = v["windows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|w| Some(Window { exe: mac_app(w["app"].as_str()?)?.to_string(), title: w["title"].as_str()?.to_string() }))
+        .collect();
+    MacSnapshot { mic, running, windows }
+}
+
+#[cfg(target_os = "macos")]
+pub fn running() -> Vec<String> {
+    mac_snapshot().running
+}
+
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn mic_users() -> Vec<MicUser> {
     Vec::new()
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn running() -> Vec<String> {
     Vec::new()
 }
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn windows_list() -> Vec<Window> {
     Vec::new()
 }
@@ -307,12 +387,19 @@ pub fn own_exe() -> String {
 /// Uma leitura completa do sistema.
 pub fn snapshot(apps: &DetectApps) -> (Option<Detected>, Vec<MicUser>, Vec<String>) {
     let own = own_exe();
-    let mic: Vec<MicUser> = mic_users().into_iter().filter(|m| !matches!(m, MicUser::Exe(e) if *e == own)).collect();
+    #[cfg(target_os = "macos")]
+    let (mic, running, wins) = {
+        let m = mac_snapshot();
+        (m.mic, m.running, m.windows)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let mic: Vec<MicUser> = mic_users();
+    let mic: Vec<MicUser> = mic.into_iter().filter(|m| !matches!(m, MicUser::Exe(e) if *e == own)).collect();
     if mic.is_empty() {
         return (None, mic, Vec::new());
     }
-    let running = running();
-    let wins = windows_list();
+    #[cfg(not(target_os = "macos"))]
+    let (running, wins) = (running(), windows_list());
     (decide(&mic, &running, &wins, apps, &own), mic, running)
 }
 
@@ -355,6 +442,21 @@ mod tests {
         let d = decide(&pkg, &[], &[w("ms-teams.exe", "Sprint review | Microsoft Teams")], &apps, "x").unwrap();
         assert_eq!((d.platform.as_str(), d.title_hint.as_str()), ("teams", "Sprint review"));
         assert_eq!(teams_hint("Chat | Microsoft Teams"), "");
+    }
+
+    #[test]
+    fn mac_bundles_map_to_the_same_apps() {
+        assert_eq!(mac_app("com.google.Chrome.helper"), Some("chrome.exe"));
+        assert_eq!(mac_app("com.google.Chrome"), Some("chrome.exe"));
+        assert_eq!(mac_app("us.zoom.xos"), Some("zoom.exe"));
+        assert_eq!(mac_app("com.microsoft.teams2"), Some("ms-teams.exe"));
+        assert_eq!(mac_app("com.apple.WebKit.GPU"), Some("safari"));
+        assert_eq!(mac_app("com.google.ChromeRemoteDesktop"), None);
+        assert_eq!(mac_app("com.escriba.app"), None);
+        let apps = DetectApps::default();
+        let mic = vec![MicUser::Exe("safari".into())];
+        let d = decide(&mic, &["safari".into()], &[w("safari", "Meet - Planejamento")], &apps, "escriba").unwrap();
+        assert_eq!((d.platform.as_str(), d.title_hint.as_str()), ("meet", "Planejamento"));
     }
 
     #[test]

@@ -52,6 +52,16 @@ body {
   height: 11px;
 }
 
+/* macOS: botões nativos (semáforo) por cima da lateral; a faixa toda arrasta. */
+.winbar.mac {
+  left: 0;
+  height: 28px;
+}
+
+.mac-os .side {
+  padding-top: 40px;
+}
+
 /* ── Lateral ── */
 
 .side {

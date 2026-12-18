@@ -1,5 +1,6 @@
 //! Configurações do Escriba (settings.json na pasta de dados do app) e as
-//! chaves de API (no Gerenciador de Credenciais do Windows, nunca no JSON).
+//! chaves de API (no Gerenciador de Credenciais do Windows ou nas Chaves do
+//! macOS, nunca no JSON).
 
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
@@ -14,7 +15,7 @@ pub fn init_dir(dir: PathBuf) {
     let _ = DATA_DIR.set(dir);
 }
 
-/// %APPDATA%\com.escriba.app
+/// %APPDATA%\com.escriba.app (Windows) ou ~/Library/Application Support/com.escriba.app (macOS)
 pub fn data_dir() -> PathBuf {
     DATA_DIR.get().cloned().unwrap_or_else(|| std::env::temp_dir().join("escriba"))
 }
@@ -74,7 +75,7 @@ pub struct Settings {
     pub shortcut: String,
     /// Valor marcado por padrão em "salvar o áudio".
     pub keep_audio: bool,
-    /// Nome do microfone ("" = padrão do Windows).
+    /// Nome do microfone ("" = padrão do sistema).
     pub mic_device: String,
     /// "top" | "top-right" | "bottom-right".
     pub pill_position: String,
@@ -255,18 +256,18 @@ pub fn save(s: &Settings) -> Result<(), String> {
     Ok(())
 }
 
-// ── Chaves de API (Gerenciador de Credenciais do Windows) ────────────────────
+// ── Chaves de API (Gerenciador de Credenciais do Windows / Chaves do macOS) ──
 
 pub const KEY_NAMES: [&str; 5] = ["elevenlabs", "groq", "openai", "gemini", "anthropic"];
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn entry(name: &str) -> Option<keyring::Entry> {
     keyring::Entry::new("Escriba", &format!("api-key:{name}")).ok()
 }
 
 /// A chave de um provedor (ou a variável de ambiente equivalente, para testes).
 pub fn secret(name: &str) -> Option<String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     if let Some(v) = entry(name).and_then(|e| e.get_password().ok()).filter(|v| !v.trim().is_empty()) {
         return Some(v);
     }
@@ -285,9 +286,9 @@ pub fn set_secret(name: &str, value: &str) -> Result<(), String> {
     if !KEY_NAMES.contains(&name) {
         return Err("Provedor desconhecido.".into());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     {
-        let e = entry(name).ok_or("Não consegui abrir o Gerenciador de Credenciais.")?;
+        let e = entry(name).ok_or("Não consegui abrir o cofre de senhas do sistema.")?;
         if value.trim().is_empty() {
             return match e.delete_credential() {
                 Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
@@ -296,9 +297,9 @@ pub fn set_secret(name: &str, value: &str) -> Result<(), String> {
         }
         e.set_password(value.trim()).map_err(|err| err.to_string())
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "macos")))]
     {
         let _ = value;
-        Err("Só no Windows.".into())
+        Err("Só no Windows e no macOS.".into())
     }
 }
