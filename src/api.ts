@@ -120,6 +120,11 @@ export const api = {
   openMain: (id?: string) => invoke<void>("open_main", { id: id ?? null }),
 };
 
+/** No macOS a janela usa os botões nativos e os textos falam do Mac. */
+export const IS_MAC = /Mac/i.test(navigator.userAgent);
+/** "Windows" ou "Mac", para os textos. */
+export const OS = IS_MAC ? "Mac" : "Windows";
+
 export function on<T>(event: string, cb: (payload: T) => void): Promise<UnlistenFn> {
   return listen<T>(event, (e) => cb(e.payload));
 }

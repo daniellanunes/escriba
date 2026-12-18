@@ -16,7 +16,8 @@ pub struct UpdateInfo {
     pub has_update: bool,
     /// Página para baixar/ver a release.
     pub url: String,
-    /// Link direto do instalador (*-setup.exe) anexado à release; vazio se não houver.
+    /// Link direto do instalador anexado à release (*-setup.exe no Windows,
+    /// .dmg no macOS); vazio se não houver.
     pub asset: String,
     /// Notas da release (cortadas), ou um aviso curto.
     pub notes: String,
@@ -43,6 +44,25 @@ fn newer(latest: &str, current: &str) -> bool {
         }
     }
     false
+}
+
+/// O instalador certo para este sistema entre os anexos da release.
+fn pick_asset(assets: &[(String, String)]) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    {
+        // O Tauri nomeia "Escriba_1.2.0_aarch64.dmg" / "_x64.dmg" / "_universal.dmg".
+        let arch = if cfg!(target_arch = "aarch64") { "aarch64" } else { "x64" };
+        let dmgs: Vec<&(String, String)> = assets.iter().filter(|(n, _)| n.ends_with(".dmg")).collect();
+        dmgs.iter()
+            .find(|(n, _)| n.contains(arch))
+            .or_else(|| dmgs.iter().find(|(n, _)| n.contains("universal")))
+            .or_else(|| dmgs.iter().find(|(n, _)| !n.contains("aarch64") && !n.contains("x64")))
+            .map(|(_, u)| u.clone())
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        assets.iter().find(|(n, _)| n.ends_with("-setup.exe")).map(|(_, u)| u.clone())
+    }
 }
 
 pub async fn check() -> Result<UpdateInfo, String> {
@@ -78,16 +98,11 @@ pub async fn check() -> Result<UpdateInfo, String> {
     let page = v["html_url"].as_str().unwrap_or("").trim().to_string();
     let notes: String = v["body"].as_str().unwrap_or("").chars().take(600).collect();
     let has_update = newer(&latest, &current);
-    let asset = v["assets"]
+    let assets: Vec<(String, String)> = v["assets"]
         .as_array()
-        .and_then(|a| {
-            a.iter().find_map(|x| {
-                let name = x["name"].as_str()?.to_lowercase();
-                (name.ends_with("-setup.exe")).then(|| x["browser_download_url"].as_str().map(str::to_string))?
-            })
-        })
-        .filter(|u| u.starts_with("https://github.com/"))
+        .map(|a| a.iter().filter_map(|x| Some((x["name"].as_str()?.to_lowercase(), x["browser_download_url"].as_str()?.to_string()))).collect())
         .unwrap_or_default();
+    let asset = pick_asset(&assets).filter(|u| u.starts_with("https://github.com/")).unwrap_or_default();
 
     Ok(UpdateInfo {
         current,
@@ -130,7 +145,8 @@ pub async fn download_installer() -> Result<std::path::PathBuf, String> {
         .chars()
         .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
         .collect();
-    let name = if name.to_lowercase().ends_with(".exe") { name } else { "Escriba-setup.exe".into() };
+    let ext = if cfg!(target_os = "macos") { ".dmg" } else { ".exe" };
+    let name = if name.to_lowercase().ends_with(ext) { name } else { format!("Escriba-setup{ext}") };
     let path = std::env::temp_dir().join(name);
     std::fs::write(&path, &bytes).map_err(|e| format!("Não deu para salvar o instalador: {e}"))?;
     Ok(path)

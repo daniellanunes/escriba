@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>O Escriba grava a sua voz nas reuniões para escrever a transcrição e a ata.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>O Escriba grava o som do Mac (as outras pessoas da chamada) para a transcrição e a ata.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>O Escriba abre o Terminal para você entrar na sua conta do Claude, Gemini ou ChatGPT.</string>
+  <key>CFBundleDevelopmentRegion</key>
+  <string>pt-BR</string>
+</dict>
+</plist>

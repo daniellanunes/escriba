@@ -4,7 +4,7 @@
 
 <h1 align="center">Escriba</h1>
 
-<p align="center"><b>Atas de reunião automáticas com IA, para Windows.</b><br/>
+<p align="center"><b>Atas de reunião automáticas com IA, para Windows e macOS.</b><br/>
 Você participa da reunião. O Escriba escuta, transcreve e entrega a ata pronta.</p>
 
 ---
@@ -40,6 +40,20 @@ Tudo fica salvo no seu PC, pronto para copiar, editar ou exportar em Markdown.
 
 **Requisitos:** Windows 10 ou 11 (64 bits) e internet para a transcrição e a ata.
 
+### No Mac
+
+1. Baixe o **`Escriba_<versão>_aarch64.dmg`** (Apple Silicon) ou **`_x64.dmg`** (Intel) em [Releases](https://github.com/daniellanunes/escriba/releases).
+2. Abra o `.dmg` e arraste o Escriba para **Aplicativos**.
+3. Na primeira vez, se o macOS disser que não pode verificar o desenvolvedor, clique com o botão direito no app → **Abrir**.
+4. O macOS vai pedir algumas permissões. Aceite:
+   - **Microfone**: para gravar a sua voz.
+   - **Gravação de Áudio do Sistema**: para gravar as outras pessoas da chamada (o som do Mac).
+   - **Gravação de Tela** *(opcional)*: só para ler o título da aba (ex.: o nome da reunião no Meet). O Escriba não grava a tela. Sem ela, apps como Zoom e Teams continuam sendo detectados; reuniões no navegador precisam dela (ou da permissão de **Acessibilidade**) para saber que a aba é de uma reunião.
+
+O Escriba fica na **barra de menus** (perto do relógio). Fechar a janela só esconde; para sair, use o ícone na barra de menus → **Sair**.
+
+**Requisitos:** macOS 14.2 (Sonoma) ou mais novo. As chaves de API ficam nas **Chaves (Keychain)** do Mac.
+
 ---
 
 ## Primeiros passos (5 minutos)
@@ -71,7 +85,7 @@ Em **Configurações → IA da ata** há dois jeitos:
 | **Gemini** (conta Google) | [Antigravity](https://antigravity.google) instalado | Clique em **Entrar** no card do Gemini |
 | **ChatGPT** (Plus/Pro) | [Codex](https://github.com/openai/codex) instalado | Clique em **Instalar e entrar** |
 
-O botão abre uma janela do PowerShell com o login oficial. Entre pelo navegador e volte ao Escriba: o card fica verde ("Conectado").
+O botão abre uma janela do PowerShell (no Mac, do Terminal) com o login oficial. Entre pelo navegador e volte ao Escriba: o card fica verde ("Conectado").
 
 **Com chave de API:** Gemini, Claude, OpenAI ou Groq. Cole a chave em **Chaves de API** e clique em **Testar**.
 
@@ -225,15 +239,28 @@ npm run pack    # gera o instalador (src-tauri/target/release/bundle/nsis)
 cd src-tauri; cargo test
 ```
 
+**No macOS** (precisa do Rust e das Command Line Tools do Xcode: `xcode-select --install`):
+
+```bash
+npm install
+npm run app     # modo de desenvolvimento
+npm run pack    # gera o .app e o .dmg (src-tauri/target/release/bundle/dmg)
+```
+
+O som do Mac e a detecção usam um ajudante em Swift (`src-tauri/macos/escriba-mac.swift`) que o `build.rs` compila sozinho e o Tauri põe dentro do `.app` (`externalBin`). As diferenças do Mac na configuração ficam em `src-tauri/tauri.macos.conf.json`, `src-tauri/Info.plist` (textos das permissões) e `src-tauri/macos/Entitlements.plist`.
+
 | Pasta | O quê |
 | --- | --- |
-| `src-tauri/src/detect.rs` | Detecção de reuniões (registro do microfone + janelas) |
-| `src-tauri/src/audio.rs` | Captura do microfone e do som do PC (WASAPI) |
+| `src-tauri/src/detect.rs` | Detecção de reuniões (registro do microfone + janelas; no Mac, pelo ajudante) |
+| `src-tauri/src/audio.rs` | Captura do microfone e do som do PC (WASAPI; no Mac, process tap do Core Audio) |
+| `src-tauri/src/macos.rs` · `macos/escriba-mac.swift` | O que é só do macOS: ajudante nativo, som do sistema, PATH das CLIs, Terminal |
 | `src-tauri/src/transcribe.rs` | Os quatro motores de transcrição |
 | `src-tauri/src/ai.rs` · `cli.rs` | IA da ata por chave de API ou pela conta (CLIs) |
 | `src-tauri/src/pipeline.rs` | Transcrição → revisão → ata → entrega |
 | `src-tauri/src/server.rs` | API local |
-| `src-tauri/src/diag.rs` | Diagnóstico por acessibilidade (UI Automation) |
+| `src-tauri/src/diag.rs` | Diagnóstico por acessibilidade (UI Automation; só Windows) |
 | `src/` | Interface (janela principal e pílula) |
+
+**Publicar uma versão:** suba a versão em `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, faça o commit na `main` e publique a tag (`git tag v1.0.4 && git push origin v1.0.4`). O workflow [`release.yml`](.github/workflows/release.yml) gera o `.exe` do Windows e os `.dmg` do Mac (Apple Silicon e Intel) e cria a release como rascunho; confira e clique em **Publish release**.
 
 Histórico de versões: [CHANGELOG.md](CHANGELOG.md).

@@ -6,7 +6,9 @@ import {
   clock,
   duration,
   esc,
+  IS_MAC,
   on,
+  OS,
   platform,
   STATUS_LABEL,
   type Meeting,
@@ -44,6 +46,7 @@ const S = {
 };
 
 const app = document.getElementById("app")!;
+document.documentElement.classList.toggle("mac-os", IS_MAC);
 const win = getCurrentWindow();
 
 const I = {
@@ -422,13 +425,13 @@ function settingsView(): string {
     .join("");
   const keyRows = Object.entries(KEYS)
     .map(([k, v]) => `<div class="keyrow"><b><span class="keydot ${S.keys[k] ? "" : "no"}"></span>${v.name}</b>
-      <input class="inp" type="password" data-key="${k}" placeholder="${S.keys[k] ? "•••••••• (salva no Windows)" : "Cole a chave aqui"}" autocomplete="off" />
+      <input class="inp" type="password" data-key="${k}" placeholder="${S.keys[k] ? "•••••••• (salva no ${OS})" : "Cole a chave aqui"}" autocomplete="off" />
       <button class="b sm" data-test="${k}" ${S.keys[k] ? "" : "disabled"}>Testar</button>
       <a href="${v.url}" target="_blank">obter</a></div><div class="msg" id="msg-${k}"></div>`)
     .join("");
   const port = s.apiPort;
   return `<div class="page"><div class="page-in">
-    <h2>Configurações</h2><p class="lead">Tudo é salvo na hora. As chaves de API ficam no Gerenciador de Credenciais do Windows.</p>
+    <h2>Configurações</h2><p class="lead">Tudo é salvo na hora. As chaves de API ficam ${IS_MAC ? "nas Chaves (Keychain) do Mac" : "no Gerenciador de Credenciais do Windows"}.</p>
 
     <div class="card"><h3>Gravação</h3><p class="hint">Como o Escriba percebe as reuniões.</p>
       <div class="field"><label>Quando uma reunião começar<small>Ele percebe pelo microfone em uso + a janela da chamada.</small></label>
@@ -436,7 +439,7 @@ function settingsView(): string {
       <div class="field"><label>Onde procurar<small>Navegador (Meet, Teams, Zoom web) e apps instalados.</small></label><div class="toggles">${appChips}</div></div>
       <div class="field"><label>Quando a chamada terminar</label><div>${segCtl("onMeetingEnd", s.onMeetingEnd, [["stop", "Parar sozinho"], ["ask", "Perguntar"]])}</div></div>
       <div class="field"><label>Atalho global<small>Grava / para de qualquer lugar.</small></label><input class="inp" data-text="shortcut" value="${esc(s.shortcut)}" placeholder="Ctrl+Alt+R" style="max-width:220px" /></div>
-      <div class="field"><label>Microfone</label><select class="inp" data-text="micDevice" style="max-width:420px"><option value="">Padrão do Windows</option>${devices.map((d) => `<option ${d === s.micDevice ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
+      <div class="field"><label>Microfone</label><select class="inp" data-text="micDevice" style="max-width:420px"><option value="">Padrão do ${OS}</option>${devices.map((d) => `<option ${d === s.micDevice ? "selected" : ""}>${esc(d)}</option>`).join("")}</select></div>
       <div class="field"><label>Guardar o áudio<small>Vem marcado ao dar o título. Dá para ouvir e transcrever de novo. ~115 MB por hora.</small></label>${sw("keepAudio", s.keepAudio)}</div>
       <div class="field"><label>Posição da pílula</label><div>${segCtl("pillPosition", s.pillPosition, [["top", "Topo"], ["top-right", "Canto superior"], ["bottom-right", "Canto inferior"]])}</div></div>
     </div>
@@ -483,14 +486,14 @@ curl http://127.0.0.1:${port}/meetings/&lt;id&gt;/markdown -H "Authorization: Be
     </div>
 
     <div class="card"><h3>Sistema</h3>
-      <div class="field"><label>Tema<small>“Sistema” segue o claro/escuro do Windows.</small></label><div>${segCtl("theme", s.theme, [["system", "Sistema"], ["light", "Claro"], ["dark", "Escuro"]])}</div></div>
-      <div class="field"><label>Iniciar com o Windows<small>Necessário para perceber as reuniões sozinho.</small></label>${sw("autostart", s.autostart)}</div>
+      <div class="field"><label>Tema<small>“Sistema” segue o claro/escuro do ${OS}.</small></label><div>${segCtl("theme", s.theme, [["system", "Sistema"], ["light", "Claro"], ["dark", "Escuro"]])}</div></div>
+      <div class="field"><label>${IS_MAC ? "Abrir ao iniciar a sessão" : "Iniciar com o Windows"}<small>Necessário para perceber as reuniões sozinho.</small></label>${sw("autostart", s.autostart)}</div>
       <div class="field"><label>Dados<small>Reuniões, áudios e o log.</small></label><div><button class="b sm" data-act="data-dir">Abrir a pasta</button></div></div>
       <div class="field"><label>Atualização<small>${updateNote()}</small></label>
         <div class="inline"><button class="b sm" data-act="check-update" ${S.checkingUpdate ? "disabled" : ""}>${S.checkingUpdate ? "Verificando…" : "Verificar atualização"}</button>
         ${updateButton()}</div></div>
-      <div class="field"><label>Diagnóstico de participantes<small>Numa reunião de verdade, registra por 2 minutos o que o Meet/Teams mostra na tela (nomes e quem fala). Fica só neste PC.</small></label>
-        <div><button class="b sm" data-act="diag" ${S.diagRunning ? "disabled" : ""}>${S.diagRunning ? "Capturando… fale e deixe os outros falarem" : "Capturar 2 minutos"}</button></div></div>
+      ${IS_MAC ? "" : `<div class="field"><label>Diagnóstico de participantes<small>Numa reunião de verdade, registra por 2 minutos o que o Meet/Teams mostra na tela (nomes e quem fala). Fica só neste PC.</small></label>
+        <div><button class="b sm" data-act="diag" ${S.diagRunning ? "disabled" : ""}>${S.diagRunning ? "Capturando… fale e deixe os outros falarem" : "Capturar 2 minutos"}</button></div></div>`}
     </div>
   </div></div>`;
 }
@@ -509,6 +512,14 @@ darkQuery.addEventListener("change", applyTheme);
 
 // ── Render ───────────────────────────────────────────────────────────────────
 
+/** A faixa de cima da janela: botões próprios no Windows; no Mac só a área de
+ * arrastar, porque os botões (semáforo) são os nativos. */
+function winbar() {
+  if (IS_MAC) return `<div class="winbar mac" data-tauri-drag-region></div>`;
+  return `<div class="winbar"><div class="drag" data-tauri-drag-region></div>
+      <button data-win="min" title="Minimizar">${I.min}</button><button data-win="max" title="Maximizar">${I.max}</button><button class="x" data-win="close" title="Fechar (continua na bandeja)">${I.close}</button></div>`;
+}
+
 function render() {
   applyTheme();
   const keepScroll = document.querySelector(".page, .doc")?.scrollTop ?? 0;
@@ -517,8 +528,7 @@ function render() {
   const focusKey = focused?.id === "q" ? "q" : "";
   const content = S.route === "settings" ? settingsView() : `<div class="split">${listView()}${detailView()}</div>`;
   app.innerHTML = `<div class="shell">${sidebar()}<main class="content">${updateAlert()}${content}</main></div>
-    <div class="winbar"><div class="drag" data-tauri-drag-region></div>
-      <button data-win="min" title="Minimizar">${I.min}</button><button data-win="max" title="Maximizar">${I.max}</button><button class="x" data-win="close" title="Fechar (continua na bandeja)">${I.close}</button></div>`;
+    ${winbar()}`;
   const sc = document.querySelector(".page, .doc");
   if (sc) sc.scrollTop = keepScroll;
   const ls = document.querySelector(".list .scroll");
@@ -871,7 +881,9 @@ async function action(act: string) {
       break;
     case "install-update": {
       const v = S.update?.latest ?? "";
-      if (!(await modal({ title: `Instalar a ${v}?`, text: "O Escriba baixa o instalador, abre ele e fecha para poder atualizar. Depois é só seguir o instalador.", ok: "Baixar e instalar" }))) break;
+      if (!(await modal({ title: `Instalar a ${v}?`, text: IS_MAC
+            ? "O Escriba baixa a versão nova, abre o .dmg e fecha. Arraste o Escriba para Aplicativos, substituindo o antigo, e abra de novo."
+            : "O Escriba baixa o instalador, abre ele e fecha para poder atualizar. Depois é só seguir o instalador.", ok: "Baixar e instalar" }))) break;
       S.installingUpdate = true;
       render();
       try {

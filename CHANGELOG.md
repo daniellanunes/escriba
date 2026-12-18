@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 1.0.4 — 18/12/2026
+
+### Novidades
+- **Escriba para Mac** (macOS 14.2 ou mais novo, Apple Silicon e Intel): detecta as reuniões, grava a sua voz e o som do Mac (as outras pessoas da chamada) e entrega a transcrição e a ata, como no Windows.
+  - Fica na barra de menus; as chaves de API ficam nas Chaves (Keychain) do Mac.
+  - Pede as permissões de Microfone e de Gravação de Áudio do Sistema. A de Gravação de Tela (ou Acessibilidade) é opcional e serve só para ler o título da aba do Meet.
+  - O login das contas (Claude, Gemini, ChatGPT) abre no Terminal.
+  - O app ainda não é assinado pela Apple: na primeira vez, libere em Ajustes do Sistema → Privacidade e Segurança → **Abrir Mesmo Assim**.
+- **Releases automáticas**: cada versão sai com o instalador do Windows e os dois do Mac.
+
 ## 1.0.3 — 14/12/2026
 
 ### Correções

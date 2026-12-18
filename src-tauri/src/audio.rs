@@ -1,5 +1,5 @@
 //! Captura: o microfone (você) e o som do PC (os outros da chamada, via
-//! loopback do WASAPI) em duas faixas WAV 16 kHz mono, gravadas em tempo
+//! loopback do WASAPI no Windows ou o "process tap" do Core Audio no macOS) em duas faixas WAV 16 kHz mono, gravadas em tempo
 //! real. Faixas separadas deixam a transcrição saber quem falou e tirar o eco.
 
 use std::io::{Read, Seek, SeekFrom, Write};
@@ -337,12 +337,17 @@ pub fn mix_path(dir: &Path) -> PathBuf {
 /// A thread de gravação: captura, alinha as duas fontes em tempo real e
 /// escreve as faixas até `ctl.stop`. `level` recebe o volume a cada 100 ms.
 pub fn record(dir: PathBuf, mic_name: String, ctl: Arc<Control>, mut level: impl FnMut(Level)) -> Result<Recorded, String> {
+    #[cfg(not(target_os = "macos"))]
     use cpal::traits::HostTrait;
     let host = cpal::default_host();
     let mic_buf: Shared = Arc::new(Mutex::new(Vec::new()));
     let pc_buf: Shared = Arc::new(Mutex::new(Vec::new()));
     let mic = pick_mic(&host, &mic_name).and_then(|d| open_capture(&d, mic_buf.clone(), false).map_err(|e| crate::log(format!("microfone: {e}"))).ok());
+    #[cfg(not(target_os = "macos"))]
     let pc = host.default_output_device().and_then(|d| open_capture(&d, pc_buf.clone(), true).map_err(|e| crate::log(format!("som do PC: {e}"))).ok());
+    // No Mac o cpal não grava o que o sistema toca: o ajudante nativo faz isso.
+    #[cfg(target_os = "macos")]
+    let pc = crate::macos::capture_system(pc_buf.clone()).map_err(|e| crate::log(format!("som do Mac: {e}"))).ok();
     let sources = match (mic.is_some(), pc.is_some()) {
         (true, true) => "microfone + som do PC",
         (true, false) => "só o microfone",
