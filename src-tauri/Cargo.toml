@@ -1,6 +1,6 @@
 [package]
 name = "escriba"
-version = "1.0.3"
+version = "1.0.4"
 description = "Escriba — atas de reunião automáticas com IA"
 edition = "2021"
 license = "MIT"
