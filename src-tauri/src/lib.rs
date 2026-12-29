@@ -7,6 +7,9 @@ mod diag;
 mod detect;
 #[cfg(target_os = "macos")]
 mod macos;
+mod live;
+mod live_ai;
+mod live_stt;
 mod meetings;
 mod obsidian;
 mod pipeline;
@@ -108,6 +111,40 @@ pub(crate) fn show_pill() {
         let _ = win.set_always_on_top(true);
     }
     state_changed();
+}
+
+/// A janelinha das respostas: abre onde o usuário deixou, em qualquer monitor.
+pub(crate) fn show_answers() {
+    let Some(app) = APP.get() else { return };
+    let Some(win) = app.get_webview_window("answers") else { return };
+    if !win.is_visible().unwrap_or(false) {
+        let monitors: Vec<_> = win.available_monitors().unwrap_or_default().iter().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height)).collect();
+        match live::load_place().filter(|p| live::reachable(p, &monitors)) {
+            Some(p) => {
+                // Duas vezes: ao mudar de monitor o Windows reajusta o tamanho pela escala.
+                for _ in 0..2 {
+                    let _ = win.set_position(tauri::PhysicalPosition::new(p.x, p.y));
+                    let _ = win.set_size(tauri::PhysicalSize::new(p.w, p.h));
+                }
+            }
+            None => {
+                // Primeira vez: no alto e no centro, perto da webcam.
+                if let Ok(Some(m)) = win.primary_monitor() {
+                    let w = win.outer_size().map(|s| s.width).unwrap_or(460);
+                    let x = m.position().x + (m.size().width.saturating_sub(w) / 2) as i32;
+                    let _ = win.set_position(tauri::PhysicalPosition::new(x, m.position().y));
+                }
+            }
+        }
+        let _ = win.show();
+    }
+    let _ = win.set_always_on_top(true);
+}
+
+pub(crate) fn hide_answers() {
+    if let Some(w) = APP.get().and_then(|a| a.get_webview_window("answers")) {
+        let _ = w.hide();
+    }
 }
 
 fn show_main(app: &AppHandle) {
@@ -521,6 +558,45 @@ fn open_main(app: AppHandle, id: Option<String>) {
 }
 
 #[tauri::command]
+fn live_state() -> live::LiveState {
+    live::state()
+}
+
+#[tauri::command]
+async fn live_start() -> Result<(), String> {
+    show_answers();
+    live::start(None)
+}
+
+#[tauri::command]
+async fn live_stop() {
+    live::stop(true);
+    hide_answers();
+}
+
+/// A altura da janelinha acompanha o texto (a largura é do usuário).
+#[tauri::command]
+fn live_fit(app: AppHandle, height: f64) {
+    let Some(win) = app.get_webview_window("answers") else { return };
+    let (Ok(size), Ok(pos), Ok(scale)) = (win.inner_size(), win.outer_position(), win.scale_factor()) else { return };
+    let mut h = (height.clamp(60.0, 2000.0) * scale).ceil() as i32;
+    if let Ok(Some(m)) = win.current_monitor() {
+        // Não passa do fim da tela; num texto enorme, a rolagem resolve.
+        let bottom = m.work_area().position.y + m.work_area().size.height as i32;
+        h = h.min((bottom - pos.y).max((120.0 * scale) as i32));
+    }
+    if h != size.height as i32 {
+        let _ = win.set_size(tauri::PhysicalSize::new(size.width, h as u32));
+    }
+}
+
+/// Só mostra a janelinha, para escolher o lugar antes da reunião.
+#[tauri::command]
+async fn live_show() {
+    show_answers();
+}
+
+#[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
 }
@@ -565,6 +641,34 @@ pub fn run() {
                 .visible_on_all_workspaces(true)
                 .build()?;
             place_pill(&handle, PILL_W, 64.0);
+
+            // A janelinha das respostas ao vivo.
+            let answers = WebviewWindowBuilder::new(app, "answers", WebviewUrl::App("answers.html".into()))
+                .title("Escriba — Respostas")
+                // Fica fora de compartilhamento de tela, gravação e print.
+                .content_protected(true)
+                .visible_on_all_workspaces(true)
+                .inner_size(460.0, 230.0)
+                .min_inner_size(280.0, 60.0)
+                .decorations(false)
+                .transparent(true)
+                .shadow(false)
+                .always_on_top(true)
+                .skip_taskbar(true)
+                .resizable(true)
+                .maximizable(false)
+                .minimizable(false)
+                .focused(false)
+                .visible(false)
+                .build()?;
+            let a2 = answers.clone();
+            answers.on_window_event(move |e| {
+                if matches!(e, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) && a2.is_visible().unwrap_or(false) {
+                    if let (Ok(p), Ok(s)) = (a2.outer_position(), a2.inner_size()) {
+                        live::save_place(live::Place { x: p.x, y: p.y, w: s.width, h: s.height });
+                    }
+                }
+            });
 
             // Fechar a janela principal só esconde (o Escriba segue na bandeja).
             if let Some(main) = app.get_webview_window("main") {
@@ -628,6 +732,7 @@ pub fn run() {
             }
             recorder::recover();
             recorder::watch();
+            live::watch();
             server::restart();
 
             // Checa atualização em segundo plano; avisa a interface se houver versão nova.
@@ -684,6 +789,11 @@ pub fn run() {
             pill_resize,
             pill_hide,
             open_main,
+            live_state,
+            live_start,
+            live_stop,
+            live_show,
+            live_fit,
             quit,
         ])
         .build(tauri::generate_context!())

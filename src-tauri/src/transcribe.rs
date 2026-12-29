@@ -376,7 +376,7 @@ pub fn is_noise(text: &str) -> bool {
             .any(|w| t.contains(w))
 }
 
-async fn whisper_block(provider: &str, key: &str, model: &str, samples: &[i16], prompt: &str) -> Result<Vec<(f64, f64, String)>, String> {
+pub(crate) async fn whisper_block(provider: &str, key: &str, model: &str, samples: &[i16], prompt: &str) -> Result<Vec<(f64, f64, String)>, String> {
     let url = if provider == "groq" { "https://api.groq.com/openai/v1/audio/transcriptions" } else { "https://api.openai.com/v1/audio/transcriptions" };
     let verbose = provider == "groq" || model == "whisper-1";
     let form = Form::new()

@@ -18,11 +18,13 @@ import {
   type Settings,
   type UpdateInfo,
   type MemoryStatus,
+  type LiveState,
+  type Card,
 } from "./api";
 
 // ── Estado ───────────────────────────────────────────────────────────────────
 
-type Route = "meetings" | "settings";
+type Route = "meetings" | "answers" | "settings";
 
 const S = {
   route: "meetings" as Route,
@@ -32,6 +34,7 @@ const S = {
   tab: "ata" as "ata" | "transcricao",
   query: "",
   rec: null as RecState | null,
+  live: null as LiveState | null,
   settings: null as Settings | null,
   keys: {} as Record<string, boolean>,
   clis: [] as CliStatus[],
@@ -53,6 +56,7 @@ const I = {
   rec: `<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="5" fill="currentColor"/></svg>`,
   stop: `<svg viewBox="0 0 16 16"><rect x="3.5" y="3.5" width="9" height="9" rx="2" fill="currentColor"/></svg>`,
   list: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M4 5.5h12M4 10h12M4 14.5h8"/></svg>`,
+  chat: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M4.5 3.5h11a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H9L5.5 16.5v-3h-1A1.5 1.5 0 0 1 3 12V5a1.5 1.5 0 0 1 1.5-1.5z"/><path d="M6.5 7h7M6.5 10h4.5" stroke-linecap="round"/></svg>`,
   gear: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4" stroke-linecap="round"/></svg>`,
   search: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="9" r="5.5"/><path d="m13.5 13.5 3.5 3.5" stroke-linecap="round"/></svg>`,
   copy: `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg>`,
@@ -154,7 +158,8 @@ function speakerName(m: Meeting, id: string) {
 
 // ── Lateral ──────────────────────────────────────────────────────────────────
 
-function sidebar(): string {
+/// Gravar para gerar ata: fica dentro de Reuniões.
+function recBox(): string {
   const r = S.rec;
   const st = S.settings;
   let box = "";
@@ -173,12 +178,17 @@ function sidebar(): string {
       mode === "off" ? "Detecção desligada" : mode === "auto" ? "<b>Gravo sozinho</b> quando a reunião começar" : "<b>De olho</b> nas reuniões"
     }</div><button class="bigbtn" data-act="start">${I.rec} Gravar agora</button>`;
   }
+  return `<div class="recbox">${box}</div>`;
+}
+
+function sidebar(): string {
   const pending = S.meetings.filter((m) => m.status !== "done").length;
+  const rec = S.rec?.status === "recording" || S.rec?.status === "paused";
   return `<aside class="side">
     <div class="brand" data-tauri-drag-region><img src="/logo.png" alt="" /><span>Escriba</span></div>
-    <div class="recbox">${box}</div>
     <nav class="nav">
-      <button data-route="meetings" class="${S.route === "meetings" ? "on" : ""}">${I.list} Reuniões ${pending ? `<span class="count">${pending}</span>` : ""}</button>
+      <button data-route="meetings" class="${S.route === "meetings" ? "on" : ""}">${I.list} Reuniões ${rec ? `<span class="live rec" title="Gravando"></span>` : pending ? `<span class="count">${pending}</span>` : ""}</button>
+      <button data-route="answers" class="${S.route === "answers" ? "on" : ""}">${I.chat} Respostas ${S.live?.running ? `<span class="live" title="Escutando"></span>` : ""}</button>
       <button data-route="settings" class="${S.route === "settings" ? "on" : ""}">${I.gear} Configurações</button>
     </nav>
   </aside>`;
@@ -207,6 +217,7 @@ function listView(): string {
   if (!items.length) html = `<div class="empty">${q ? "Nada encontrado." : "Suas atas vão aparecer aqui."}</div>`;
   return `<section class="list">
     <header><h2>Reuniões</h2>
+      ${recBox()}
       <div class="search">${I.search}<input id="q" placeholder="Buscar por título" value="${esc(S.query)}" /></div>
     </header>
     <div class="scroll">${html}</div>
@@ -400,12 +411,58 @@ function providerLabel(p: string) {
 
 let devices: string[] = [];
 
+function segCtl(key: string, value: string, opts: [string, string][]) {
+  return `<div class="seg-ctl">${opts.map(([v, l]) => `<button data-set="${key}" data-val="${v}" class="${v === value ? "on" : ""}">${l}</button>`).join("")}</div>`;
+}
+
+const sw = (key: string, on: boolean) => `<label class="switch"><input type="checkbox" data-sw="${key}" ${on ? "checked" : ""}/><span></span></label>`;
+
+// ── Respostas ao vivo ────────────────────────────────────────────────────────
+
+function cardsHtml(): string {
+  const cards = [...(S.live?.cards ?? [])].reverse();
+  if (!cards.length) return `<p class="hint">As perguntas feitas a você e as respostas aparecem aqui durante a reunião. Nada é gravado.</p>`;
+  return cards
+    .map((c) => `<article class="qa"><small>${esc(c.question)}</small><b>${esc(c.answer)}</b>${c.topics.length ? `<ul>${c.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}${c.done ? `<span class="by">${esc(c.by)} · ${(c.ms / 1000).toFixed(1).replace(".", ",")} s</span>` : ""}</article>`)
+    .join("");
+}
+
+/// O que falta para as respostas funcionarem.
+function liveMissing(s: Settings): string {
+  const need: string[] = [];
+  if (!["gemini", "groq", "openai"].some((k) => S.keys[k])) need.push("uma chave do Gemini, Groq ou OpenAI para transcrever");
+  const cli = S.clis.find((c) => c.id === s.liveAi);
+  if (cli ? !cli.loggedIn : !S.keys[s.liveAi]) need.push(`a IA das respostas (${providerLabel(s.liveAi)})`);
+  return need.length ? `<div class="alert info"><span>Falta configurar ${need.join(" e ")}.</span><button class="b sm" data-route="settings">Configurar</button></div>` : "";
+}
+
+function answersView(): string {
+  const s = S.settings;
+  if (!s) return "";
+  const on = S.live?.running;
+  return `<div class="page"><div class="page-in">
+    <h2>Respostas</h2><p class="lead">Na reunião, quando perguntarem algo a você, a janelinha mostra o que responder.</p>
+    ${liveMissing(s)}
+    <div class="card"><h3>${on ? `Escutando${S.live!.platform === "manual" ? "" : ` · ${esc(S.live!.label)}`}` : "Na reunião"}</h3>
+      <p class="hint">Escuta só o que os outros falam. Arraste a janelinha para perto da webcam, em qualquer monitor: ela lembra o lugar${IS_MAC ? "" : " e não aparece quando você compartilha a tela"}.</p>
+      <div class="inline">${on ? `<button class="b" data-act="live-stop">Parar</button>` : `<button class="b primary" data-act="live-start">Começar agora</button>`}
+        <button class="b" data-act="live-show">Mostrar janelinha</button></div>
+      <div id="live-error" class="msg err">${esc(S.live?.error ?? "")}</div>
+      <div class="field"><label>Abrir sozinha<small>Quando o Escriba perceber que você entrou numa reunião.</small></label>${sw("liveEnabled", s.liveEnabled)}</div>
+      <div class="field"><label>Tipo de conversa<small>${s.liveMode === "interview" ? "As perguntas são para você, mesmo sem dizerem seu nome." : "Só responde quando a pergunta é claramente para você."}</small></label><div>${segCtl("liveMode", s.liveMode, [["interview", "Entrevista"], ["group", "Reunião em grupo"]])}</div></div>
+    </div>
+    <div class="card"><h3>Sobre você</h3><p class="hint">É daqui que saem os fatos das respostas. O que não estiver aqui, a IA não pode inventar.</p>
+      <div class="field"><label>Como chamam você<small>Separe por vírgula.</small></label><input class="inp" data-text="liveNames" value="${esc(s.liveNames)}" placeholder="Ana, Aninha" style="max-width:320px" /></div>
+      <div class="field"><label>Seu perfil<small>Currículo, projetos, resultados, objetivos e a vaga. Quanto mais fatos, mais precisa a resposta.</small></label>
+        <textarea class="inp" data-text="liveProfile" style="min-height:190px" placeholder="Cole aqui o seu currículo e conte seus projetos com suas palavras.">${esc(s.liveProfile)}</textarea></div>
+    </div>
+    <div class="card"><h3>Perguntas desta reunião</h3><div id="cards">${cardsHtml()}</div></div>
+  </div></div>`;
+}
+
 function settingsView(): string {
   const s = S.settings;
   if (!s) return "";
-  const segCtl = (key: string, value: string, opts: [string, string][]) =>
-    `<div class="seg-ctl">${opts.map(([v, l]) => `<button data-set="${key}" data-val="${v}" class="${v === value ? "on" : ""}">${l}</button>`).join("")}</div>`;
-  const sw = (key: string, on: boolean) => `<label class="switch"><input type="checkbox" data-sw="${key}" ${on ? "checked" : ""}/><span></span></label>`;
   const appChips = Object.entries(s.detectApps)
     .map(([k, v]) => `<button class="toggle-chip ${v ? "on" : ""}" data-app="${k}" style="--c:${platform(k).color}"><span class="pdot" style="--c:${platform(k).color}"></span>${platform(k).label}</button>`)
     .join("");
@@ -467,6 +524,15 @@ function settingsView(): string {
         <input class="inp" data-text="aiModels.${s.aiProvider}" value="${esc((s.aiModels as Record<string, string>)[s.aiProvider] ?? "")}" style="max-width:320px" /></div>` : ""}
     </div>
 
+    <div class="card"><h3>Respostas ao vivo</h3><p class="hint">As IAs usadas em Respostas. Não mudam a ata.</p>
+      <div class="field"><label>Quem escuta<small>Transforma a fala em texto. O Claude não transcreve áudio.</small></label>
+        <div>${segCtl("liveStt", s.liveStt, [["gemini", "Gemini"], ["groq", "Groq"], ["openai", "OpenAI"]])}</div></div>
+      <div class="field"><label>Quem responde<small>O Claude foi o mais preciso nos testes. “Sua conta” usa a assinatura, sem chave.</small></label>
+        <select class="inp" data-text="liveAi" style="max-width:320px">${["claude-cli", "anthropic", "gemini", "groq", "openai", "gemini-cli", "codex-cli"].map((k) => `<option value="${k}" ${k === s.liveAi ? "selected" : ""}>${esc(providerLabel(k))} (${k in CLI_INFO ? "sua conta" : "chave"})</option>`).join("")}</select></div>
+      <div class="field"><label>Modelo da resposta<small>Vazio = o recomendado.</small></label><input class="inp" data-text="liveModel" value="${esc(s.liveModel)}" placeholder="Recomendado" style="max-width:320px" /></div>
+      <div class="field"><label>Idioma da conversa</label><div>${segCtl("liveLanguage", s.liveLanguage, [["pt-BR", "Português"], ["en-US", "Inglês"], ["", "Automático"]])}</div></div>
+    </div>
+
     <div class="card"><h3>Chaves de API</h3><p class="hint">Uma chave serve para a transcrição e para a ata do mesmo provedor.</p>${keyRows}</div>
 
     <div class="card"><h3>Integrações</h3><p class="hint">Para o Jarvis e outros programas conversarem com o Escriba.</p>
@@ -526,7 +592,7 @@ function render() {
   const listScroll = document.querySelector(".list .scroll")?.scrollTop ?? 0;
   const focused = document.activeElement as HTMLElement | null;
   const focusKey = focused?.id === "q" ? "q" : "";
-  const content = S.route === "settings" ? settingsView() : `<div class="split">${listView()}${detailView()}</div>`;
+  const content = S.route === "settings" ? settingsView() : S.route === "answers" ? answersView() : `<div class="split">${listView()}${detailView()}</div>`;
   app.innerHTML = `<div class="shell">${sidebar()}<main class="content">${updateAlert()}${content}</main></div>
     ${winbar()}`;
   const sc = document.querySelector(".page, .doc");
@@ -683,6 +749,9 @@ app.addEventListener("click", async (e) => {
     }
     if (d.route) {
       S.route = d.route as Route;
+      if (S.route === "answers") {
+        [S.keys, S.clis, S.live] = await Promise.all([api.keyStatus(), api.cliStatus(), api.liveState()]);
+      }
       if (S.route === "settings") {
         S.keys = await api.keyStatus();
         S.clis = await api.cliStatus();
@@ -778,6 +847,15 @@ async function action(act: string) {
   switch (act) {
     case "start":
       await api.start(S.rec?.status === "detected" ? S.rec.platform : undefined);
+      break;
+    case "live-start":
+      await api.liveStart();
+      break;
+    case "live-stop":
+      await api.liveStop();
+      break;
+    case "live-show":
+      await api.liveShow();
       break;
     case "stop":
       await api.stop();
@@ -949,6 +1027,8 @@ app.addEventListener("input", (e) => {
     let v: unknown = t.value;
     if (t.dataset.text === "webhooks") v = t.value.split("\n").map((x) => x.trim()).filter(Boolean);
     if (t.dataset.text === "apiPort") v = Number(t.value) || 47821;
+    // Outra IA: o modelo escolhido para a anterior não serve.
+    if (t.dataset.text === "liveAi") S.settings.liveModel = "";
     setPath(S.settings as unknown as Record<string, unknown>, t.dataset.text, v);
     saveSettings();
   }
@@ -1051,6 +1131,22 @@ void on<RecState>("rec-state", async (r) => {
   renderSoft();
 });
 
+void on<LiveState>("live-state", (l) => {
+  S.live = l;
+  const err = document.getElementById("live-error");
+  if (err) err.textContent = l.error;
+  renderSoft();
+});
+
+void on<Card>("live-card", (c) => {
+  if (!S.live) return;
+  const i = S.live.cards.findIndex((x) => x.seq === c.seq);
+  if (i >= 0) S.live.cards[i] = c;
+  else S.live.cards.push(c);
+  const el = document.getElementById("cards");
+  if (el) el.innerHTML = cardsHtml();
+});
+
 let listTimer = 0;
 void on<Meeting>("meeting", (m) => {
   const i = S.meetings.findIndex((x) => x.id === m.id);
@@ -1089,7 +1185,7 @@ window.addEventListener("focus", async () => {
 // ── Início ───────────────────────────────────────────────────────────────────
 
 (async () => {
-  [S.settings, S.rec, S.keys, S.clis] = await Promise.all([api.settings(), api.state(), api.keyStatus(), api.cliStatus()]);
+  [S.settings, S.rec, S.keys, S.clis, S.live] = await Promise.all([api.settings(), api.state(), api.keyStatus(), api.cliStatus(), api.liveState()]);
   await loadList();
   render();
 })();

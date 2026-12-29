@@ -17,6 +17,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         pill: resolve(__dirname, "pill.html"),
+        answers: resolve(__dirname, "answers.html"),
       },
     },
   },

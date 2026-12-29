@@ -25,6 +25,7 @@ Tudo fica salvo no seu PC, pronto para copiar, editar ou exportar em Markdown.
 - **Grava você e os outros:** o microfone (a sua voz) e o som do PC (as outras pessoas) são gravados em faixas separadas. Assim o Escriba sabe qual voz é a sua e evita eco.
 - **Precisão em primeiro lugar:** um glossário de nomes e termos (ex.: "Supabase", "React Native") ajuda a IA a escrever certo, e uma revisão automática corrige só o que foi mal ouvido, sem reescrever o que foi dito. Você pode comparar com o texto original.
 - **Você escolhe a IA:** quatro motores de transcrição e várias IAs para a ata. Dá para usar a **sua conta** do Claude, do Gemini ou do ChatGPT, sem chave de API.
+- **Respostas ao vivo:** quando perguntam algo a você na reunião, uma janelinha mostra uma resposta curta, com base no seu perfil.
 - **Integra com o resto:** salva cada ata como `.md` numa pasta (ótimo para o Obsidian), envia para webhooks e tem uma API local para outros programas (como o Jarvis) controlarem a gravação.
 - **Tema claro, escuro ou do sistema.**
 - **Privado:** as chaves de API ficam no cofre do Windows (Gerenciador de Credenciais). O áudio só sai do PC para o serviço de transcrição que você escolher, e você decide se ele fica guardado depois.
@@ -135,6 +136,12 @@ Sem reunião? Clique em **Gravar agora** ou use o atalho **Ctrl+Alt+R** para gra
 | **Com chave de API** | Gemini, Claude, OpenAI ou Groq. |
 | **Modelo** | Opcional. Exemplos: `gemini-flash-latest` (chave grátis do Gemini), `gemini-4-neon-medium` (conta Google). O `gemini-4-neon` pela chave de API só funciona no plano pago. |
 
+### Respostas ao vivo
+
+No menu **Respostas**: preencha **Como chamam você** e **Seu perfil**, clique em **Começar agora** e arraste a janelinha para perto da webcam. Ligue **Abrir sozinha** para ela aparecer quando uma reunião começar.
+
+Em **Configurações → Respostas ao vivo** você escolhe quem transcreve e qual IA responde. A escuta pega tudo o que toca no PC, então pause vídeos e músicas.
+
 ### Integrações
 
 | Opção | O que faz |
@@ -208,6 +215,7 @@ Durante a captura, o Escriba liga o aviso do Windows "há um leitor de tela ativ
 - **Chaves de API:** guardadas no Gerenciador de Credenciais do Windows, criptografadas e presas à sua conta. Nunca vão para arquivos de configuração nem para a tela.
 - **Áudio:** vai só para o serviço de transcrição escolhido. Se "Guardar o áudio" estiver desligado, ele é apagado depois da transcrição.
 - **Texto:** a transcrição vai só para a IA da ata escolhida.
+- **Respostas ao vivo:** enquanto estão ligadas, o som do PC vai para o serviço de transcrição escolhido, e o texto e o seu perfil vão para a IA das respostas. Se a escolhida falhar, o Escriba tenta as outras que você configurou. O áudio não é gravado.
 - **Detecção:** nenhum áudio é ouvido para detectar reuniões. O Windows registra quais programas estão usando o microfone, e o Escriba cruza isso com os títulos das janelas.
 - **API local:** escuta só em `127.0.0.1` (este PC) e exige o token.
 
@@ -257,6 +265,7 @@ O som do Mac e a detecção usam um ajudante em Swift (`src-tauri/macos/escriba-
 | `src-tauri/src/transcribe.rs` | Os quatro motores de transcrição |
 | `src-tauri/src/ai.rs` · `cli.rs` | IA da ata por chave de API ou pela conta (CLIs) |
 | `src-tauri/src/pipeline.rs` | Transcrição → revisão → ata → entrega |
+| `src-tauri/src/live.rs` · `live_stt.rs` · `live_ai.rs` | Respostas ao vivo: escuta, transcrição em tempo real e resposta |
 | `src-tauri/src/server.rs` | API local |
 | `src-tauri/src/diag.rs` | Diagnóstico por acessibilidade (UI Automation; só Windows) |
 | `src/` | Interface (janela principal e pílula) |

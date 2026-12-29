@@ -1,5 +1,24 @@
 # Histórico de versões
 
+## 1.0.5 — 29/12/2026
+
+### Novidades
+- **Respostas ao vivo**: na reunião ou entrevista, quando alguém faz uma pergunta para você, uma janelinha mostra uma resposta curta para você falar. Fica no item novo **Respostas**, no menu.
+  - Escuta só o som do PC (o que os outros falam) e não grava nada.
+  - Responde com base no **Seu perfil** (currículo, projetos, objetivos). A IA é orientada a não inventar: quando falta um dado seu, ela marca `[completar: …]`.
+  - Reconhece os nomes pelos quais chamam você e ignora perguntas feitas a outras pessoas. Tem os modos **Entrevista** e **Reunião em grupo**.
+  - A janelinha vai para qualquer monitor, lembra o lugar e acompanha o tamanho do texto. No Windows, ela fica fora do compartilhamento de tela, das gravações e dos prints.
+  - Pode abrir sozinha quando uma reunião começar. Vem desligado: ligue em Respostas → **Abrir sozinha**.
+  - A transcrição e a IA das respostas são escolhidas em Configurações → **Respostas ao vivo**. Recomendado: Gemini para ouvir e Claude para responder.
+- **"Gravar agora"** foi para dentro de **Reuniões**, junto das atas.
+
+### Correções
+- O aviso de versão nova ficava embaixo dos botões da janela.
+
+### Bom saber
+- Deixe vídeos e músicas pausados durante a reunião: a escuta pega tudo o que toca no PC.
+- No Mac, as Respostas são experimentais: ainda não foram testadas, e a janelinha pode aparecer no compartilhamento de tela.
+
 ## 1.0.4 — 18/12/2026
 
 ### Novidades

@@ -17,7 +17,7 @@ pub fn is_cli(provider: &str) -> bool {
     CLIS.contains(&provider)
 }
 
-fn bin_name(provider: &str) -> &'static str {
+pub(crate) fn bin_name(provider: &str) -> &'static str {
     match provider {
         "claude-cli" => "claude",
         "gemini-cli" => "agy",
@@ -38,7 +38,7 @@ fn home() -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-const NO_WINDOW: u32 = 0x0800_0000;
+pub(crate) const NO_WINDOW: u32 = 0x0800_0000;
 
 /// Acha o executável: PATH, npm global ou ~/.local/bin.
 pub fn find(name: &str) -> Option<PathBuf> {
@@ -211,7 +211,7 @@ pub fn login(provider: &str) -> Result<String, String> {
 }
 
 /// Pasta neutra onde a CLI roda (ela não mexe em projeto nenhum).
-fn workdir() -> PathBuf {
+pub(crate) fn workdir() -> PathBuf {
     let d = crate::settings::data_dir().join("cli");
     let _ = std::fs::create_dir_all(&d);
     d

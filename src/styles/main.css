@@ -1492,3 +1492,68 @@ pre.code {
   color: var(--text-2);
   border: 1px solid var(--line);
 }
+
+/* ── Respostas ── */
+
+.nav .live {
+  margin-left: auto;
+}
+
+.list header .recbox {
+  margin: 10px 0 12px;
+}
+
+.qa {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  user-select: text;
+}
+
+.qa:first-child {
+  border-top: 0;
+  padding-top: 4px;
+}
+
+.qa small,
+.qa .by {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.qa ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  color: var(--text-2);
+}
+
+/* ── Aviso de versão nova: abaixo dos botões da janela ── */
+
+.content {
+  display: flex;
+  flex-direction: column;
+}
+
+.content > .split,
+.content > .page {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
+.content > .alert {
+  flex: none;
+  align-items: center;
+  margin: 40px 16px 0;
+  padding: 8px 8px 8px 14px;
+}
+
+.content > .alert .b {
+  flex: none;
+}
+
+:root[data-theme="dark"] .alert.info {
+  color: var(--warn);
+}

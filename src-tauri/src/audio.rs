@@ -261,11 +261,11 @@ fn pick_mic(host: &cpal::Host, wanted: &str) -> Option<cpal::Device> {
 
 // ── Captura ──────────────────────────────────────────────────────────────────
 
-type Shared = Arc<Mutex<Vec<f32>>>;
+pub(crate) type Shared = Arc<Mutex<Vec<f32>>>;
 
 /// Abre um fluxo de captura (um microfone, ou uma saída = loopback do que o
 /// PC toca); as amostras mono 16 kHz vão para `buf`.
-fn open_capture(device: &cpal::Device, buf: Shared, output: bool) -> Result<cpal::Stream, String> {
+pub(crate) fn open_capture(device: &cpal::Device, buf: Shared, output: bool) -> Result<cpal::Stream, String> {
     use cpal::traits::{DeviceTrait, StreamTrait};
     let supported = if output { device.default_output_config() } else { device.default_input_config() }.map_err(|e| e.to_string())?;
     let channels = supported.channels().max(1) as usize;

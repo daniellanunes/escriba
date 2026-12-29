@@ -99,6 +99,26 @@ pub struct Settings {
     /// Nomes, siglas e termos que aparecem nas reuniões (um por linha ou vírgula).
     pub vocabulary: String,
 
+    // ── Respostas ao vivo ──
+    /// Abre a janelinha e responde sozinho quando uma reunião começa.
+    pub live_enabled: bool,
+    /// Quem transcreve ao vivo: "gemini" | "groq" | "openai".
+    pub live_stt: String,
+    /// Quem escreve a resposta (os mesmos provedores da ata).
+    pub live_ai: String,
+    /// Modelo da resposta ("" = o recomendado do provedor).
+    pub live_model: String,
+    /// "interview" = as perguntas são para mim | "group" = só quando falam comigo.
+    pub live_mode: String,
+    /// Como me chamam, separado por vírgula.
+    pub live_names: String,
+    /// "pt-BR" | "en-US" | "" (automático).
+    pub live_language: String,
+    /// Currículo, projetos e jeito de falar: a única fonte de fatos das respostas.
+    pub live_profile: String,
+    /// Tamanho da letra da janelinha.
+    pub live_font: u32,
+
     // ── Integrações ──
     pub api_enabled: bool,
     pub api_port: u16,
@@ -137,6 +157,15 @@ impl Default for Settings {
             fix_transcript: true,
             my_name: "Você".into(),
             vocabulary: String::new(),
+            live_enabled: false,
+            live_stt: "gemini".into(),
+            live_ai: "claude-cli".into(),
+            live_model: String::new(),
+            live_mode: "interview".into(),
+            live_names: String::new(),
+            live_language: "pt-BR".into(),
+            live_profile: String::new(),
+            live_font: 18,
             api_enabled: true,
             api_port: 47_821,
             api_token: String::new(),
@@ -215,6 +244,15 @@ impl Settings {
             if !w.is_empty() && !out.iter().any(|x| x.eq_ignore_ascii_case(w)) {
                 out.push(w.to_string());
             }
+        }
+        out
+    }
+
+    /// Os nomes pelos quais me chamam na reunião.
+    pub fn my_names(&self) -> Vec<String> {
+        let mut out: Vec<String> = self.live_names.split([',', ';', '\n']).map(|n| n.trim().to_string()).filter(|n| !n.is_empty()).collect();
+        if out.is_empty() && self.me() != "Você" {
+            out.push(self.me());
         }
         out
     }

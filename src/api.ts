@@ -59,6 +59,15 @@ export interface Settings {
   fixTranscript: boolean;
   myName: string;
   vocabulary: string;
+  liveEnabled: boolean;
+  liveStt: "gemini" | "groq" | "openai";
+  liveAi: Settings["aiProvider"];
+  liveModel: string;
+  liveMode: "interview" | "group";
+  liveNames: string;
+  liveLanguage: "pt-BR" | "en-US" | "";
+  liveProfile: string;
+  liveFont: number;
   apiEnabled: boolean;
   apiPort: number;
   apiToken: string;
@@ -70,6 +79,8 @@ export interface Settings {
   onboarded: boolean;
 }
 
+export interface Card { seq: number; question: string; answer: string; topics: string[]; done: boolean; by: string; ms: number }
+export interface LiveState { running: boolean; platform: string; label: string; error: string; cards: Card[] }
 export interface CliStatus { id: string; name: string; installed: boolean; loggedIn: boolean; account: string }
 export interface MemoryStatus { installed: boolean; vault: string; memory: string }
 export interface UpdateInfo { current: string; latest: string; hasUpdate: boolean; url: string; asset: string; notes: string }
@@ -117,6 +128,11 @@ export const api = {
   diagCapture: (seconds: number) => invoke<string>("diag_capture", { seconds }),
   pillResize: (width: number, height: number) => invoke<void>("pill_resize", { width, height }),
   pillHide: () => invoke<void>("pill_hide"),
+  liveState: () => invoke<LiveState>("live_state"),
+  liveStart: () => invoke<void>("live_start"),
+  liveStop: () => invoke<void>("live_stop"),
+  liveFit: (height: number) => invoke<void>("live_fit", { height }),
+  liveShow: () => invoke<void>("live_show"),
   openMain: (id?: string) => invoke<void>("open_main", { id: id ?? null }),
 };
 
